@@ -331,6 +331,76 @@ nav.bnav button:has(.ti)::before{display:none}
   body.printing #printArea{display:block}
 }
 
+/* ---------- Map tab ---------- */
+body.maptab{overflow:hidden;padding-bottom:0}
+.mapv{position:fixed;left:0;right:0;top:var(--mapTop,118px);bottom:calc(var(--nav) + env(safe-area-inset-bottom));z-index:5;overflow:hidden;background:var(--bg);font-size:15px}
+.mapv .mlf,.mapv .mplot{position:absolute;inset:0}
+.mapv .mlf{background:#dfe3e8}
+.mplot{touch-action:none;background:#eef1f4;user-select:none;-webkit-user-select:none}
+:root[data-theme="dark"] .mplot{background:#1c1c1e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mplot{background:#1c1c1e}}
+.mplot svg{display:block;width:100%;height:100%}
+.mplot .grid{stroke:rgba(60,60,67,.16);stroke-width:1}
+.mplot .gl{fill:var(--label2);font:500 11px var(--sans)}
+.mplot .msg{fill:var(--label2);font:500 15px var(--sans);text-anchor:middle}
+.mapv .leaflet-container{font:12px/1.4 var(--sans)}
+.mkdi{background:none;border:0}
+.mkdi svg{display:block;overflow:visible}
+.mbar{position:absolute;z-index:900;top:8px;left:8px;right:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.mbar>*{pointer-events:auto}
+.mrow{display:flex;align-items:center;gap:8px}
+.mseg{display:flex;padding:2px;border-radius:10px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.mseg button{min-height:36px;max-width:150px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--label);font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.mseg button[aria-pressed="true"]{background:var(--thumb);font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.08)}
+.mcount{margin-left:auto;padding:4px 9px;border-radius:999px;background:var(--bar);color:var(--label);font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.mchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.mchips::-webkit-scrollbar{display:none}
+.mchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px 0 10px;border:0;border-radius:999px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:var(--label2);font-size:14px;font-weight:500;box-shadow:0 1px 6px rgba(0,0,0,.18);cursor:pointer}
+.mchip::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff}
+.mchip[aria-pressed="true"]{color:var(--label);font-weight:700}
+.mchip[aria-pressed="false"]{opacity:.62}
+.mchip[aria-pressed="false"]::before{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+.mstat{align-self:center;display:flex;align-items:center;gap:8px;max-width:100%;padding:6px 6px 6px 12px;border-radius:12px;background:rgba(44,44,46,.9);color:#fff;font-size:13px;line-height:17px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mstat:not(:has(button)){padding-right:12px}
+.mstat button{flex:none;min-height:32px;padding:0 10px;border:0;border-radius:8px;background:#0a84ff;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+.mfab{position:absolute;z-index:900;right:10px;bottom:30px;display:flex;flex-direction:column;gap:8px}
+.mfab button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:12px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:var(--blue);box-shadow:0 1px 6px rgba(0,0,0,.22);cursor:pointer}
+.mfab button:active{opacity:.5}
+.mfab button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.mfab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mpop{position:absolute;z-index:950;right:62px;bottom:30px;width:230px;padding:6px 0;border-radius:14px;background:var(--cell);box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.mpop button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 14px;border:0;background:none;color:var(--label);font-size:16px;text-align:left;cursor:pointer}
+.mpop button[aria-pressed="true"]{font-weight:700}
+.mpop button[aria-pressed="true"]::after{content:"";width:16px;height:16px;background:var(--blue);-webkit-mask:var(--tick) center/contain no-repeat;mask:var(--tick) center/contain no-repeat}
+.mpop button[disabled]{opacity:.4}
+.mpop p{margin:4px 14px 6px;font-size:12px;line-height:16px;color:var(--label2)}
+.mcard{position:absolute;z-index:1000;left:8px;right:8px;bottom:8px;max-height:72%;overflow:auto;padding:12px 14px 14px;border-radius:14px;background:var(--cell);color:var(--label);box-shadow:0 6px 28px rgba(0,0,0,.3)}
+.mcard .mx{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;border-radius:50%;background:var(--fill);color:var(--label2);font-size:20px;line-height:36px;cursor:pointer}
+.mcard .mk-h{display:flex;gap:10px;align-items:flex-start;padding-right:36px}
+.mcard .mk-h img{flex:none;width:84px;height:84px;object-fit:cover;border-radius:10px;background:var(--fill);cursor:pointer}
+.mcard h3{font-size:17px;line-height:22px;font-weight:700}
+.mcard .mk-k{display:flex;align-items:center;gap:6px;margin-bottom:2px;font-size:13px;line-height:18px;color:var(--label2)}
+.mcard .mk-k::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.mcard .cs{margin-top:8px}
+.mcard .tag.ph{position:static}
+.mcard .mk-ll{margin:8px 0 10px;font-family:var(--mono);font-size:14px;color:var(--label2)}
+.mcard .row2 .btn{flex:1 1 0;min-height:44px;font-size:15px;padding:4px 8px}
+.mlist{position:absolute;z-index:1000;left:0;right:0;bottom:0;max-height:75%;overflow:auto;padding:8px 12px 12px;border-radius:14px 14px 0 0;background:var(--bg);box-shadow:0 -4px 24px rgba(0,0,0,.25)}
+.mlist h3{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 8px;font-size:17px;font-weight:700}
+.mlist h3 button{min-height:36px;border:0;background:none;color:var(--blue);font-size:16px;font-weight:600;cursor:pointer}
+.mlist .li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--cell);box-shadow:0 0 0 .5px var(--edge)}
+.mlist .li+.li{margin-top:6px}
+.mlist .li>button.lt{flex:1;min-width:0;padding:4px 0;border:0;background:none;color:var(--label);text-align:left;cursor:pointer}
+.mlist .lt b{display:flex;align-items:center;gap:6px;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mlist .lt b::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
+.mlist .lt span{display:block;font-family:var(--mono);font-size:12px;color:var(--label2)}
+.mlist .la{flex:none;display:flex;gap:4px}
+.mlist .la>*{min-height:36px;padding:0 9px;border:0;border-radius:8px;background:var(--blue-tint);color:var(--blue);font-size:13px;font-weight:600;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
+.mprog{align-self:center;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:12px;background:rgba(44,44,46,.92);color:#fff;font-size:13px;font-weight:600}
+.mprog i{display:block;width:90px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.mprog i b{display:block;height:100%;background:#30d158}
+.mprog button{min-height:30px;padding:0 10px;border:0;border-radius:8px;background:rgba(255,255,255,.18);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+
 </style>
 <style id="rpcss">
 .rp{font:12px/1.35 Arial,Helvetica,sans-serif;color:#000}
@@ -377,6 +447,7 @@ nav.bnav button:has(.ti)::before{display:none}
   <button type="button" data-tab="culvert"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 19v-9a7 7 0 0 1 14 0v9"/><circle cx="12" cy="13.5" r="3"/></svg>Culverts<span class="n" id="n_culvert"></span></button>
   <button type="button" data-tab="outfall"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17M12.5 7H20M12.5 13H20M12.5 19H20"/></svg>Outfall<span class="n" id="n_outfall"></span></button>
   <button type="button" data-tab="photo"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>Photos<span class="n" id="n_photo"></span></button>
+  <button type="button" data-tab="map"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg>Map</button>
   <button type="button" data-tab="more"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>Export<span class="n">&amp; setup</span></button>
 </nav>
 
@@ -788,6 +859,8 @@ function render() {
   $('#assessor').value = S.meta.assessor || '';
   $('#hDate').textContent = S.meta.date || '';
   updateCounts();
+  if (S.tab === 'map') { renderMap(); return; }
+  if (MV.visible) mapHide();
   if (S.tab === 'more') { renderMore(); return; }
   const sh = SHEETS[S.tab], recs = recsOf(S.tab);
   let h = '<div class="sheet-h"><h2>' + esc(sh.name) + '</h2><p class="sub">' + esc(sh.sub) + '</p></div>';
@@ -1504,8 +1577,548 @@ async function renderMore() {
   } catch (e) { const el = $('#storeInfo'); if (el) el.textContent = 'Storage estimate not available.'; }
 }
 
+/* ===== Map tab =====
+   Online: Leaflet 1.9.4 (vendored in vendor/, loaded on first use) with OpenStreetMap or Esri World Imagery tiles.
+   The service worker keeps viewed tiles in a capped cache; "Save this area" pre-fetches a small area on request.
+   Offline / no Leaflet / inside the sandboxed artifact: an SVG plot of the same markers on a metre grid. */
+const MAPCFG = {
+  online: !inArt(), // the sandboxed artifact blocks network requests: plot only
+  saveMax: 500, saveMinZoom: 12, tileCache: 'fb-tiles-v1', tileMax: 2000,
+  base: {
+    osm: {url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19,
+      attr: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'},
+    sat: {url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max: 19,
+      attr: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'}
+  }
+};
+const MKIND = ['road', 'culvert', 'outfall', 'photo'];
+const MCOL = {road: '#007aff', culvert: '#ff9500', outfall: '#af52de', photo: '#3a3a3c'};
+const MLAB = {road: 'Road', culvert: 'Culverts', outfall: 'Outfall', photo: 'Photos'};
+const BEARING = {N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315};
+const ROADK = ORDER.find(k => SHEETS[k].fields.some(f => f.t === 'km')) || ORDER[0];
+const MV = {visible: false, el: null, mode: '', map: null, lp: null, lfail: false, auto: '', layers: null, base: null, mkL: null, locC: null, locD: null,
+  pts: [], line: [], missing: 0, tl: {ok: 0, err: 0}, tlT: null, plot: {lat0: null, lon0: null, cx: 0, cy: 0, mpp: 2}, raf: 0, card: null, needCentre: false, saving: null};
+const LOC = {wid: null, pos: null, centreNext: false};
+const MIC = {
+  locate: '<svg viewBox="0 0 24 24"><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>',
+  fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  layers: '<svg viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3zM2.5 12 12 17l9.5-5M2.5 16 12 21l9.5-5"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M7 18H6a4 4 0 0 1-.6-7.95A6 6 0 0 1 17 8.5a4.5 4.5 0 0 1 1 8.9M12 11v9M8.5 16.5 12 20l3.5-3.5"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M8.5 6H20M8.5 12H20M8.5 18H20"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>'
+};
+const mq = s => MV.el.querySelector(s);
+const okLL = g => !!g && isFinite(g.lat) && isFinite(g.lon) && !(g.lat === 0 && g.lon === 0) && g.lat !== null && g.lon !== null;
+const gmapsUrl = (lat, lon) => 'https://maps.google.com/?q=' + (+lat).toFixed(6) + ',' + (+lon).toFixed(6);
+const mIssue = r => r.sheet !== 'photo' && (+r.f.cond >= 4 || r.f.erosion === 'severe' || (r.sheet === 'outfall' && r.f.status === 'Issue'));
+function photoPos(p) { if (!p) return null; const g = photoGeo(p); return (g.src === 'gps' || g.src === 'exif') && okLL(g) ? g : null; }
+function mapPrefs() {
+  const o = S.meta.map || {};
+  S.meta.map = {site: o.site === 'all' ? 'all' : 'cur', base: ['osm', 'sat', 'plot'].indexOf(o.base) >= 0 ? o.base : 'osm',
+    show: Object.assign({road: true, culvert: true, outfall: true, photo: true}, o.show || {})};
+  return S.meta.map;
+}
+function mapPoints() {
+  const m = mapPrefs(), cur = S.meta.site, siteOk = s => m.site === 'all' || s === cur, pts = [];
+  let missing = 0;
+  S.recs.forEach(r => {
+    const kind = r.sheet === ROADK ? 'road' : r.sheet;
+    if (!MCOL[kind] || !m.show[kind] || !siteOk(siteFor(r))) return;
+    if (kind === 'photo' && (r.photos || []).some(pid => photoPos(S.photos.get(pid)))) return; // drawn from its photos
+    if (!okLL(r.gps)) { if (!r.untouched && !(kind === 'photo' && (r.photos || []).length)) missing++; return; }
+    pts.push({key: 'r:' + r.id, kind, lat: +r.gps.lat, lon: +r.gps.lon, acc: r.gps.acc, rec: r, issue: mIssue(r), dir: kind === 'photo' ? BEARING[r.f.looking] : undefined});
+  });
+  if (m.show.photo) S.photos.forEach(p => {
+    const g = photoPos(p); if (!g) return;
+    const log = S.recs.get(p.logId) || null;
+    if (!siteOk(log ? siteFor(log) : cur)) return;
+    pts.push({key: 'p:' + p.id, kind: 'photo', lat: +g.lat, lon: +g.lon, acc: g.acc, rec: log, photo: p, dir: log ? BEARING[log.f.looking] : undefined});
+  });
+  const tier = p => p.kind === 'photo' ? 0 : p.issue ? 2 : 1;
+  pts.sort((a, b) => tier(a) - tier(b)); // photos underneath, issues on top
+  const line = m.show.road ? recsOf(ROADK).filter(r => okLL(r.gps) && siteOk(siteFor(r))).map(r => [+r.gps.lat, +r.gps.lon]) : [];
+  return {pts, line, missing};
+}
+const ptTitle = pt => pt.photo ? 'Photo ' + pt.photo.no + (pt.rec && pt.rec.f.subject ? ' · ' + pt.rec.f.subject : '') : recTitle(pt.rec);
+// marker drawing, shared by Leaflet (divIcon) and the plot: 34 x 34 box, centre 17,17; transparent disc = finger-sized hit area
+function markerInner(pt) {
+  const c = MCOL[pt.kind];
+  let h = '<circle cx="17" cy="17" r="16" fill="#000" fill-opacity="0"/>';
+  if (pt.kind === 'photo') {
+    if (pt.dir != null) h += '<path transform="rotate(' + pt.dir + ' 17 17)" d="M17 1.5 22.5 11.5h-11z" fill="' + c + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>';
+    return h + '<circle cx="17" cy="17" r="7.5" fill="' + c + '" stroke="#fff" stroke-width="2"/><path d="M13.3 15.2h1.6l.9-1.3h2.4l.9 1.3h1.6v4.4h-7.4z" fill="#fff"/><circle cx="17" cy="17.4" r="1.4" fill="' + c + '"/>';
+  }
+  if (pt.issue) h += '<circle cx="17" cy="17" r="13.5" fill="#fff" fill-opacity=".85" stroke="#ff3b30" stroke-width="3"/>';
+  const st = ' fill="' + c + '" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"';
+  if (pt.kind === 'road') h += '<circle cx="17" cy="17" r="8.5"' + st + '/>';
+  else if (pt.kind === 'culvert') h += '<rect x="9" y="9" width="16" height="16" rx="3.5"' + st + '/>';
+  else h += '<path d="M17 6.5 27.5 17 17 27.5 6.5 17z"' + st + '/>';
+  if (pt.issue) h += '<circle cx="28" cy="6" r="5.5" fill="#ff3b30" stroke="#fff" stroke-width="1.5"/><path d="M28 3.3v3.4M28 8.7v.1" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>';
+  return h;
+}
+
+/* --- view, toolbar, buttons --- */
+function mapViewEl() {
+  if (MV.el) return MV.el;
+  const v = document.createElement('div'); v.className = 'mapv'; v.id = 'mapv';
+  v.innerHTML = '<div class="mlf" id="mLf" hidden></div><div class="mplot" id="mPlot" hidden></div>' +
+    '<div class="mbar"><div class="mrow"><div class="mseg" id="mSite" role="group" aria-label="Sites shown"></div><span class="mcount" id="mCount"></span></div>' +
+    '<div class="mchips" id="mChips" role="group" aria-label="Sheets shown"></div><div class="mstat" id="mStat" role="status" hidden></div><div class="mprog" id="mProg" hidden></div></div>' +
+    '<div class="mfab"><button type="button" data-m="locate" aria-label="Centre on my location"' + (ENV.gps ? '' : ' hidden') + '>' + MIC.locate + '</button>' +
+    '<button type="button" data-m="fit" aria-label="Show all markers">' + MIC.fit + '</button>' +
+    (MAPCFG.online ? '<button type="button" data-m="layers" aria-label="Map type and offline tiles">' + MIC.layers + '</button><button type="button" data-m="save" aria-label="Save this area for offline">' + MIC.save + '</button>' : '') +
+    '<button type="button" data-m="list" aria-label="List positions">' + MIC.list + '</button></div>' +
+    '<div class="mpop" id="mPop" hidden></div><div class="mcard" id="mCard" hidden></div><div class="mlist" id="mList" hidden></div>';
+  MV.el = v;
+  v.addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    const a = b.dataset.m, m = mapPrefs();
+    if (a === 'locate') mapLocate();
+    else if (a === 'fit') { closeOverlays(); mapFit(); }
+    else if (a === 'layers') togglePop();
+    else if (a === 'base') setBase(b.dataset.v);
+    else if (a === 'save') saveArea();
+    else if (a === 'cancel') { if (MV.saving) MV.saving.stop = true; }
+    else if (a === 'list') toggleList();
+    else if (a === 'site') { m.site = b.dataset.v; saveMeta(); refreshMap(false); }
+    else if (a === 'kind') { m.show[b.dataset.v] = !m.show[b.dataset.v]; saveMeta(); refreshMap(false); }
+    else if (a === 'retry') retryOnline();
+    else if (a === 'close') closeCard();
+    else if (a === 'open') { if (S.recs.has(b.dataset.id)) { closeOverlays(); openEditor(b.dataset.id); } }
+    else if (a === 'view') openViewer(b.dataset.id);
+    else if (a === 'copy') copyLL(+b.dataset.lat, +b.dataset.lon);
+    else if (a === 'show') { const pt = MV.pts.find(p => p.key === b.dataset.key); if (pt) { mq('#mList').hidden = true; centreOn(pt, 18, true); openCard(pt); } }
+  });
+  wirePlot(mq('#mPlot'));
+  window.addEventListener('resize', () => { if (MV.visible) setMapTop(); });
+  window.addEventListener('online', () => { if (MV.visible && MV.mode === 'plot' && (MV.auto || MV.lfail) && mapPrefs().base !== 'plot') retryOnline(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') locStop(); else if (MV.visible) locStart(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && MV.visible && !S.edit && $('#viewer').hidden && $('#ask').hidden) closeOverlays(); });
+  return v;
+}
+function setMapTop() {
+  if (!MV.el) return;
+  const bn = $('#banner');
+  let t = $('.app-head').getBoundingClientRect().bottom;
+  if (bn && bn.offsetParent) t = Math.max(t, bn.getBoundingClientRect().bottom + 6);
+  MV.el.style.setProperty('--mapTop', Math.round(t) + 'px');
+  if (MV.mode === 'map' && MV.map) MV.map.invalidateSize(); else if (MV.mode === 'plot') drawPlot();
+}
+function renderMapBar() {
+  const m = mapPrefs();
+  mq('#mSite').innerHTML = '<button type="button" data-m="site" data-v="cur" aria-pressed="' + (m.site === 'cur') + '">' + esc(S.meta.site) + '</button>' +
+    '<button type="button" data-m="site" data-v="all" aria-pressed="' + (m.site === 'all') + '">All sites</button>';
+  mq('#mChips').innerHTML = MKIND.map(k => '<button type="button" class="mchip" style="--c:' + MCOL[k] + '" data-m="kind" data-v="' + k + '" aria-pressed="' + !!m.show[k] + '">' + MLAB[k] + '</button>').join('');
+}
+function renderStat() {
+  let h = '';
+  if (MV.mode === 'loading') h = 'Loading map…';
+  else if (MV.mode === 'plot' && !MAPCFG.online) h = 'Offline plot (no background map here)';
+  else if (MV.mode === 'plot' && (MV.auto || MV.lfail)) h = esc(MV.auto || 'Map could not load') + ' – showing plot <button type="button" data-m="retry">Try map</button>';
+  const s = mq('#mStat'); s.innerHTML = h; s.hidden = !h;
+}
+async function renderMap() {
+  document.body.classList.add('maptab');
+  const v = mapViewEl(), main = $('#main');
+  if (v.parentNode !== main) { main.innerHTML = ''; main.appendChild(v); }
+  const first = !MV.visible; MV.visible = true;
+  setMapTop();
+  locStart();
+  if (!first || MV.mode === 'loading') { refreshMap(false); return; }
+  closeOverlays();
+  if (mapPrefs().base !== 'plot' && MAPCFG.online) await goOnline(); else goPlot();
+  if (!MV.visible) return;
+  refreshMap(true);
+}
+function mapHide() { MV.visible = false; document.body.classList.remove('maptab'); locStop(); closeOverlays(); clearTimeout(MV.tlT); }
+function refreshMap(fit) {
+  if (!MV.el) return;
+  renderMapBar();
+  const d = mapPoints(); MV.pts = d.pts; MV.line = d.line; MV.missing = d.missing;
+  mq('#mCount').textContent = d.pts.length + ' on map';
+  if (MV.card && !MV.pts.some(p => p.key === MV.card)) closeCard();
+  if (fit) mapFit();
+  if (MV.mode === 'map') drawLeaflet(); else if (MV.mode === 'plot') drawPlot();
+  if (!mq('#mList').hidden) renderList();
+}
+
+/* --- mode switching: online map <-> plot --- */
+function setMode(mode) {
+  MV.mode = mode;
+  mq('#mLf').hidden = mode !== 'map'; mq('#mPlot').hidden = mode !== 'plot';
+  renderStat(); fabPos();
+}
+function loadLeaflet() {
+  if (window.L && window.L.map) return Promise.resolve(true);
+  if (MV.lp) return MV.lp;
+  MV.lp = new Promise(res => {
+    if (!document.querySelector('link[data-leaflet]')) { const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet.css'; css.dataset.leaflet = '1'; document.head.appendChild(css); }
+    const s = document.createElement('script'); s.src = 'vendor/leaflet.js'; s.async = true;
+    const t = setTimeout(() => { s.onload = s.onerror = null; s.remove(); res(false); }, 12000);
+    s.onload = () => { clearTimeout(t); res(!!(window.L && window.L.map)); };
+    s.onerror = () => { clearTimeout(t); s.remove(); res(false); };
+    document.head.appendChild(s);
+  }).then(ok => { if (!ok) MV.lp = null; return ok; });
+  return MV.lp;
+}
+function initLeaflet() {
+  const map = MV.map = L.map(mq('#mLf'), {zoomControl: false, maxZoom: 19, minZoom: 2, worldCopyJump: true});
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  L.control.scale({imperial: false, position: 'bottomleft', maxWidth: 120}).addTo(map);
+  MV.layers = {};
+  ['osm', 'sat'].forEach(k => {
+    const c = MAPCFG.base[k], l = L.tileLayer(c.url, {maxZoom: 19, maxNativeZoom: c.max, attribution: c.attr, crossOrigin: 'anonymous'});
+    l.on('tileload', () => { MV.tl.ok++; });
+    l.on('tileerror', () => { MV.tl.err++; if (!MV.tl.ok && MV.tl.err >= 3) autoPlot(); });
+    MV.layers[k] = l;
+  });
+  MV.mkL = L.layerGroup().addTo(map);
+  map.on('click', closeOverlays);
+}
+function setLeafletBase() {
+  const l = MV.layers[mapPrefs().base === 'sat' ? 'sat' : 'osm'];
+  if (MV.base !== l) { if (MV.base) MV.map.removeLayer(MV.base); MV.base = l; l.addTo(MV.map); }
+  watchTiles(); fabPos();
+}
+function fabPos() { // keep the buttons clear of the attribution line (the imagery credit wraps on phones)
+  requestAnimationFrame(() => {
+    if (!MV.el) return;
+    const a = MV.el.querySelector('.leaflet-control-attribution'), h = MV.mode === 'map' && a ? a.offsetHeight : 0, b = Math.max(30, h + 12) + 'px';
+    mq('.mfab').style.bottom = b; mq('#mPop').style.bottom = b;
+    const lc = MV.el.querySelector('.leaflet-bottom.leaflet-left'); if (lc) lc.style.bottom = (h > 22 ? h : 0) + 'px'; // scale bar above a wrapped credit line
+  });
+}
+function watchTiles() {
+  MV.tl = {ok: 0, err: 0}; clearTimeout(MV.tlT);
+  MV.tlT = setTimeout(() => { if (MV.mode === 'map' && !MV.tl.ok && (MV.tl.err || !navigator.onLine)) autoPlot(); }, 15000);
+}
+const mppAt = (z, lat) => 156543.034 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z);
+async function goOnline() {
+  if (!MAPCFG.online) { goPlot(); return; }
+  const from = MV.mode;
+  if (!MV.map) {
+    setMode('loading');
+    const ok = await loadLeaflet();
+    if (!MV.visible) { MV.mode = ''; return; }
+    if (!ok) { MV.lfail = true; MV.mode = from === 'loading' ? '' : from; goPlot(); return; }
+    MV.lfail = false;
+    try { initLeaflet(); } catch (e) { console.warn('Map init failed:', e); MV.lfail = true; MV.map = null; goPlot(); return; }
+  }
+  MV.auto = '';
+  setMode('map');
+  MV.map.invalidateSize();
+  if (from === 'plot' && MV.plot.lat0 != null) { const c = upj(MV.plot.cx, MV.plot.cy); MV.map.setView([c.lat, c.lon], Math.max(2, Math.min(19, Math.round(Math.log2(mppAt(0, c.lat) / MV.plot.mpp))))); }
+  setLeafletBase();
+}
+function goPlot() {
+  if (MV.mode === 'map' && MV.map && MV.map._loaded) {
+    const c = MV.map.getCenter(); plotOrigin(c.lat, c.lng);
+    const p = pj(c.lat, c.lng); MV.plot.cx = p[0]; MV.plot.cy = p[1]; MV.plot.mpp = mppAt(MV.map.getZoom(), c.lat);
+  }
+  clearTimeout(MV.tlT);
+  setMode('plot');
+}
+function autoPlot() {
+  if (MV.mode !== 'map') return;
+  MV.auto = navigator.onLine ? 'Map tiles not loading' : 'No signal';
+  goPlot(); refreshMap(false);
+}
+function retryOnline() {
+  MV.auto = ''; MV.lfail = false;
+  goOnline().then(() => { if (MV.base && MV.mode === 'map') MV.base.redraw(); refreshMap(false); });
+}
+async function setBase(v) {
+  mq('#mPop').hidden = true;
+  mapPrefs().base = v; saveMeta();
+  if (v === 'plot') goPlot(); else await goOnline();
+  refreshMap(false);
+}
+
+/* --- fitting and centring --- */
+function mapFit() {
+  const ll = MV.pts.map(p => [p.lat, p.lon]).concat(MV.line);
+  if (!ll.length) {
+    MV.needCentre = !LOC.pos;
+    const c = LOC.pos || (okLL(S.meta.startGps) ? S.meta.startGps : null);
+    if (c) centreOn(c, 16); else if (MV.mode === 'map') MV.map.setView([0, 0], 2); else drawPlot();
+    return;
+  }
+  if (MV.mode === 'map') {
+    if (ll.length === 1) MV.map.setView(ll[0], 17);
+    else MV.map.fitBounds(ll, {paddingTopLeft: [30, 110], paddingBottomRight: [64, 34], maxZoom: 18});
+  } else plotFit(ll);
+}
+function centreOn(pos, z, keep) {
+  if (MV.mode === 'map' && MV.map) { const cz = MV.map._loaded ? MV.map.getZoom() : 0; MV.map.setView([pos.lat, pos.lon], keep ? Math.max(cz, z) : z); }
+  else if (MV.mode === 'plot') {
+    const P = MV.plot; plotOrigin(pos.lat, pos.lon);
+    const p = pj(pos.lat, pos.lon), want = mppAt(z, pos.lat); P.cx = p[0]; P.cy = p[1];
+    if (!keep || P.mpp > want) P.mpp = want;
+    drawPlot();
+  }
+}
+
+/* --- my location --- */
+function locStart() {
+  if (LOC.wid != null || !ENV.gps || !navigator.geolocation) return;
+  try {
+    LOC.wid = navigator.geolocation.watchPosition(p => {
+      LOC.pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0)};
+      if (MV.needCentre && !MV.pts.length) { MV.needCentre = false; centreOn(LOC.pos, 17); }
+      if (LOC.centreNext) { LOC.centreNext = false; centreOn(LOC.pos, 17, true); }
+      drawLoc();
+    }, e => {
+      if (e.code === 1) { locStop(); setGpsOff(true); const b = MV.el && mq('[data-m="locate"]'); if (b) b.hidden = true; if (MV.visible) toast('Location permission is off – the map shows records only.', 4000); }
+    }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
+  } catch (e) { LOC.wid = null; }
+}
+function locStop() { if (LOC.wid != null) { try { navigator.geolocation.clearWatch(LOC.wid); } catch (e) { /* ignore */ } } LOC.wid = null; }
+function mapLocate() {
+  if (!ENV.gps) { toast('Location is not available here.'); return; }
+  locStart();
+  if (LOC.pos) centreOn(LOC.pos, 17, true); else { LOC.centreNext = true; toast('Finding your location…', 3000); }
+}
+function drawLoc() {
+  if (MV.mode === 'plot') { drawPlot(); return; }
+  if (MV.mode !== 'map' || !MV.map) return;
+  const p = LOC.pos; if (!p) return;
+  const ll = [p.lat, p.lon];
+  if (!MV.locC) {
+    MV.locC = L.circle(ll, {radius: p.acc || 1, color: '#007aff', weight: 1, opacity: .5, fillColor: '#007aff', fillOpacity: .12, interactive: false}).addTo(MV.map);
+    MV.locH = L.circleMarker(ll, {radius: 15, stroke: false, fillColor: '#007aff', fillOpacity: .22, interactive: false}).addTo(MV.map);
+    MV.locD = L.circleMarker(ll, {radius: 7, color: '#fff', weight: 3, fillColor: '#007aff', fillOpacity: 1, interactive: false}).addTo(MV.map);
+  } else { MV.locC.setLatLng(ll).setRadius(p.acc || 1); MV.locH.setLatLng(ll); MV.locD.setLatLng(ll); }
+}
+
+/* --- Leaflet markers --- */
+function drawLeaflet() {
+  const map = MV.map; if (!map) return;
+  if (!map._loaded) mapFit();
+  MV.mkL.clearLayers();
+  if (MV.line.length > 1) L.polyline(MV.line, {color: MCOL.road, weight: 4, opacity: .6, lineJoin: 'round', interactive: false}).addTo(MV.mkL);
+  MV.pts.forEach(pt => {
+    L.marker([pt.lat, pt.lon], {
+      icon: L.divIcon({className: 'mkdi', html: '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">' + markerInner(pt) + '</svg>', iconSize: [34, 34], iconAnchor: [17, 17]}),
+      title: ptTitle(pt), alt: ptTitle(pt), zIndexOffset: pt.kind === 'photo' ? 0 : pt.issue ? 2000 : 1000
+    }).on('click', () => openCard(pt)).addTo(MV.mkL);
+  });
+  drawLoc();
+}
+
+/* --- offline plot: local equirectangular metres, redrawn on pan/zoom --- */
+const R_LAT = 110574, R_LON = 111320;
+function plotOrigin(lat, lon) { if (MV.plot.lat0 == null) { MV.plot.lat0 = lat; MV.plot.lon0 = lon; } }
+function pj(lat, lon) { const P = MV.plot; return [(lon - P.lon0) * Math.cos(P.lat0 * Math.PI / 180) * R_LON, (lat - P.lat0) * R_LAT]; }
+function upj(x, y) { const P = MV.plot; return {lat: P.lat0 + y / R_LAT, lon: P.lon0 + x / (Math.cos(P.lat0 * Math.PI / 180) * R_LON)}; }
+function plotSize() { const el = mq('#mPlot'); return [el.clientWidth || 390, el.clientHeight || 600]; }
+function niceNum(v, floor) {
+  const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  return (floor ? (f >= 5 ? 5 : f >= 2 ? 2 : 1) : (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10)) * p;
+}
+const fmtLen = m => m >= 1000 ? (m / 1000) + ' km' : m >= 1 ? m + ' m' : Math.round(m * 100) + ' cm';
+function plotFit(ll) {
+  const P = MV.plot;
+  if (P.lat0 == null) { let a = 0, b = 0; ll.forEach(x => { a += x[0]; b += x[1]; }); plotOrigin(a / ll.length, b / ll.length); }
+  const xy = ll.map(x => pj(x[0], x[1])), xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const [W, H] = plotSize(), top = 110, bot = 44, side = 64;
+  P.mpp = Math.max((x1 - x0) / Math.max(60, W - 2 * side), (y1 - y0) / Math.max(60, H - top - bot), 0.4);
+  P.cx = (x0 + x1) / 2; P.cy = (y0 + y1) / 2 + ((top - bot) / 2) * P.mpp;
+  drawPlot();
+}
+function drawPlot() { if (!MV.raf) MV.raf = requestAnimationFrame(() => { MV.raf = 0; plotNow(); }); }
+function plotNow() {
+  const el = mq('#mPlot'); if (el.hidden) return;
+  const [W, H] = plotSize(), P = MV.plot;
+  if (P.lat0 == null) { const c = MV.pts[0] || LOC.pos; if (c) plotOrigin(c.lat, c.lon); }
+  let h = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  if (P.lat0 == null) { el.innerHTML = h + '<text class="msg" x="' + W / 2 + '" y="' + H / 2 + '">No positions yet – add GPS to a record or take a photo.</text></svg>'; return; }
+  const X = x => W / 2 + (x - P.cx) / P.mpp, Y = y => H / 2 - (y - P.cy) / P.mpp;
+  const step = niceNum(P.mpp * 100), x0 = P.cx - W / 2 * P.mpp, x1 = P.cx + W / 2 * P.mpp, y0 = P.cy - H / 2 * P.mpp, y1 = P.cy + H / 2 * P.mpp;
+  let g = '';
+  for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) g += 'M' + X(x).toFixed(1) + ' 0V' + H;
+  for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) g += 'M0 ' + Y(y).toFixed(1) + 'H' + W;
+  h += '<path class="grid" d="' + g + '"/>';
+  if (MV.line.length > 1) h += '<polyline points="' + MV.line.map(a => { const p = pj(a[0], a[1]); return X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ') + '" fill="none" stroke="' + MCOL.road + '" stroke-width="4" stroke-opacity=".55" stroke-linejoin="round" stroke-linecap="round"/>';
+  if (LOC.pos) {
+    const p = pj(LOC.pos.lat, LOC.pos.lon), x = X(p[0]).toFixed(1), y = Y(p[1]).toFixed(1);
+    h += '<circle cx="' + x + '" cy="' + y + '" r="' + Math.min(4000, (LOC.pos.acc || 0) / P.mpp).toFixed(1) + '" fill="#007aff" fill-opacity=".12" stroke="#007aff" stroke-opacity=".45"/>' +
+      '<circle cx="' + x + '" cy="' + y + '" r="15" fill="#007aff" fill-opacity=".22"/><circle cx="' + x + '" cy="' + y + '" r="7" fill="#007aff" stroke="#fff" stroke-width="3"/>';
+  }
+  MV.pts.forEach(pt => {
+    const p = pj(pt.lat, pt.lon), x = X(p[0]), y = Y(p[1]);
+    if (x < -40 || y < -40 || x > W + 40 || y > H + 40) return;
+    h += '<g data-key="' + pt.key + '" transform="translate(' + (x - 17).toFixed(1) + ' ' + (y - 17).toFixed(1) + ')" style="cursor:pointer">' + markerInner(pt) + '</g>';
+  });
+  // north arrow and scale bar (bottom left)
+  const L0 = niceNum(P.mpp * 110, true), lp = L0 / P.mpp, sy = H - 22;
+  h += '<g transform="translate(30 ' + (H - 82) + ')"><circle r="18" style="fill:var(--cell)" fill-opacity=".92" stroke="rgba(0,0,0,.15)"/><path d="M0 -12 6.5 7 0 3 -6.5 7z" fill="#ff3b30"/><text y="-21" text-anchor="middle" style="fill:var(--label);font:700 13px var(--sans)">N</text></g>' +
+    '<rect x="8" y="' + (sy - 18) + '" width="' + (lp + 24).toFixed(1) + '" height="30" rx="6" style="fill:var(--cell)" fill-opacity=".9"/>' +
+    '<path d="M20 ' + (sy - 5) + 'V' + (sy + 3) + 'H' + (20 + lp).toFixed(1) + 'V' + (sy - 5) + '" fill="none" style="stroke:var(--label)" stroke-width="2"/>' +
+    '<text x="20" y="' + (sy - 8) + '" class="gl">' + fmtLen(L0) + ' · grid ' + fmtLen(step) + '</text>';
+  el.innerHTML = h + '</svg>';
+}
+function wirePlot(el) {
+  const ptrs = new Map(); let st = null, moved = false, downKey = null;
+  const snap = () => { const a = Array.from(ptrs.values()); st = {cx: MV.plot.cx, cy: MV.plot.cy, mpp: MV.plot.mpp, a: a.map(p => ({x: p.x, y: p.y}))}; };
+  const zoomTo = (mpp, sx, sy, gx, gy) => { // keep ground point gx,gy under screen point sx,sy
+    const P = MV.plot, r = el.getBoundingClientRect(); P.mpp = Math.min(20000, Math.max(0.05, mpp));
+    P.cx = gx - (sx - r.left - r.width / 2) * P.mpp; P.cy = gy + (sy - r.top - r.height / 2) * P.mpp;
+  };
+  const ground = (sx, sy, s) => { const r = el.getBoundingClientRect(); return [s.cx + (sx - r.left - r.width / 2) * s.mpp, s.cy - (sy - r.top - r.height / 2) * s.mpp]; };
+  el.addEventListener('pointerdown', e => {
+    if (!ptrs.size) { moved = false; const g = e.target.closest && e.target.closest('[data-key]'); downKey = g ? g.dataset.key : null; }
+    ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    try { el.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+    if (ptrs.size > 1) moved = true;
+    snap();
+  });
+  el.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !st || MV.plot.lat0 == null) return;
+    ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    const a = Array.from(ptrs.values()), P = MV.plot;
+    if (a.length === 1) {
+      const dx = a[0].x - st.a[0].x, dy = a[0].y - st.a[0].y;
+      if (!moved && Math.hypot(dx, dy) < 8) return;
+      moved = true; P.cx = st.cx - dx * st.mpp; P.cy = st.cy + dy * st.mpp;
+    } else if (st.a.length > 1) {
+      const d0 = Math.hypot(st.a[0].x - st.a[1].x, st.a[0].y - st.a[1].y), d1 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if (!d0 || !d1) return;
+      const m0x = (st.a[0].x + st.a[1].x) / 2, m0y = (st.a[0].y + st.a[1].y) / 2, gp = ground(m0x, m0y, st);
+      zoomTo(st.mpp * d0 / d1, (a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2, gp[0], gp[1]);
+    }
+    drawPlot();
+  });
+  const up = e => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size) { snap(); return; }
+    st = null;
+    if (!moved && e.type === 'pointerup') { const pt = downKey && MV.pts.find(p => p.key === downKey); if (pt) openCard(pt); else closeOverlays(); }
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => {
+    e.preventDefault(); if (MV.plot.lat0 == null) return;
+    const s = {cx: MV.plot.cx, cy: MV.plot.cy, mpp: MV.plot.mpp}, gp = ground(e.clientX, e.clientY, s);
+    zoomTo(s.mpp * (e.deltaY > 0 ? 1.25 : 0.8), e.clientX, e.clientY, gp[0], gp[1]); drawPlot();
+  }, {passive: false});
+}
+
+/* --- popup card, list, layer menu --- */
+function closeCard() { MV.card = null; if (MV.el) mq('#mCard').hidden = true; }
+function closeOverlays() { if (!MV.el) return; closeCard(); mq('#mPop').hidden = true; mq('#mList').hidden = true; }
+function openCard(pt) {
+  mq('#mPop').hidden = true; mq('#mList').hidden = true;
+  MV.card = pt.key;
+  const r = pt.rec, p = pt.photo;
+  const pid = p ? p.id : r && (r.photos || []).find(id => S.photos.has(id)), ph = pid ? S.photos.get(pid) : null;
+  const kindL = pt.kind === 'photo' ? 'Photo' : SHEETS[r.sheet].name, site = r ? siteFor(r) : '';
+  let info = '';
+  if (p) info = '<p class="small" style="margin:4px 0 0">' + esc((p.taken ? fmtTaken(p.taken) : dt(p.t)) + (r && r.f.looking ? ' · looking ' + r.f.looking : '') + (r && r.f.ref ? ' · ' + r.f.ref : '')) + '</p>';
+  const tags = r && !p ? summaryTags(r) : '';
+  const ll = pt.lat.toFixed(6) + ', ' + pt.lon.toFixed(6) + (pt.acc != null ? ' ±' + Math.round(pt.acc) + ' m' : '');
+  const c = mq('#mCard');
+  c.innerHTML = '<button type="button" class="mx" data-m="close" aria-label="Close">×</button><div class="mk-h">' +
+    (ph ? '<img src="' + ph.thumb + '" alt="Photo ' + esc(ph.no) + '" data-m="view" data-id="' + ph.id + '">' : '') +
+    '<div style="min-width:0"><div class="mk-k" style="--c:' + MCOL[pt.kind] + '">' + esc(kindL + (site ? ' · ' + site : '')) + (pt.issue ? ' · <b style="color:var(--red-text)">Issue</b>' : '') + '</div>' +
+    '<h3>' + esc(ptTitle(pt)) + '</h3>' + info + '</div></div>' + (tags ? '<div class="cs">' + tags + '</div>' : '') +
+    '<div class="mk-ll">' + esc(ll) + '</div><div class="row2">' +
+    (r ? '<button type="button" class="btn" data-m="open" data-id="' + r.id + '">Open</button>' : '') +
+    '<button type="button" class="btn sec" data-m="copy" data-lat="' + pt.lat + '" data-lon="' + pt.lon + '">Copy</button>' +
+    '<a class="btn sec" href="' + gmapsUrl(pt.lat, pt.lon) + '" target="_blank" rel="noopener">Google Maps</a></div>';
+  c.hidden = false;
+}
+async function copyLL(lat, lon) {
+  const s = lat.toFixed(6) + ', ' + lon.toFixed(6);
+  try { await navigator.clipboard.writeText(s); toast('Copied ' + s); return; } catch (e) { /* try the old way */ }
+  try {
+    const t = document.createElement('textarea'); t.value = s; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove();
+    if (ok) { toast('Copied ' + s); return; }
+  } catch (e) { /* ignore */ }
+  toast(s + ' (copy blocked here – note it down)', 7000);
+}
+function toggleList() {
+  const l = mq('#mList'); if (!l.hidden) { l.hidden = true; return; }
+  closeCard(); mq('#mPop').hidden = true; renderList(); l.hidden = false; l.scrollTop = 0;
+}
+function renderList() {
+  const rows = MV.pts.slice().sort((a, b) => MKIND.indexOf(a.kind) - MKIND.indexOf(b.kind) || ptTitle(a).localeCompare(ptTitle(b), undefined, {numeric: true}));
+  mq('#mList').innerHTML = '<h3>' + rows.length + ' position' + (rows.length === 1 ? '' : 's') + '<button type="button" data-m="list">Close</button></h3>' +
+    (MV.missing ? '<p class="small" style="margin:0 4px 8px">' + MV.missing + ' record' + (MV.missing === 1 ? '' : 's') + ' in this filter ha' + (MV.missing === 1 ? 's' : 've') + ' no position yet.</p>' : '') +
+    (rows.map(pt => '<div class="li"><button type="button" class="lt" data-m="show" data-key="' + pt.key + '" style="--c:' + MCOL[pt.kind] + '"><b>' + esc(ptTitle(pt)) + '</b><span>' + pt.lat.toFixed(6) + ', ' + pt.lon.toFixed(6) + '</span></button>' +
+      '<div class="la"><button type="button" data-m="copy" data-lat="' + pt.lat + '" data-lon="' + pt.lon + '">Copy</button><a href="' + gmapsUrl(pt.lat, pt.lon) + '" target="_blank" rel="noopener">Maps</a>' +
+      (pt.rec ? '<button type="button" data-m="open" data-id="' + pt.rec.id + '">Open</button>' : '') + '</div></div>').join('') || '<p class="empty">Nothing with a position yet.</p>');
+}
+function togglePop() {
+  const p = mq('#mPop'); if (!p.hidden) { p.hidden = true; return; }
+  closeCard(); mq('#mList').hidden = true;
+  const cur = MV.mode === 'plot' ? 'plot' : mapPrefs().base;
+  p.innerHTML = [['osm', 'Street map'], ['sat', 'Satellite'], ['plot', 'Plot only (no map)']].map(o => '<button type="button" data-m="base" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>').join('') +
+    '<p id="mTiles">Offline map tiles: checking…</p>';
+  p.hidden = false;
+  tileCount().then(n => { const t = mq('#mTiles'); if (t) t.textContent = n == null ? 'Offline map tiles are not available in this browser.' : 'Map tiles kept on this phone: ' + n + ' (max ' + MAPCFG.tileMax + ', oldest dropped first).'; });
+}
+
+/* --- offline tiles: count, trim, "Save this area" --- */
+async function tileCount() { try { if (!('caches' in window)) return null; return (await (await caches.open(MAPCFG.tileCache)).keys()).length; } catch (e) { return null; } }
+async function trimTiles(c) { try { const k = await c.keys(); for (let i = 0; i < k.length - MAPCFG.tileMax; i++) await c.delete(k[i]); } catch (e) { /* ignore */ } }
+const lon2x = (lon, z) => Math.floor((lon + 180) / 360 * Math.pow(2, z));
+const lat2y = (lat, z) => { const r = Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); };
+function saveProgress() {
+  if (!MV.el) return;
+  const el = mq('#mProg'), j = MV.saving;
+  if (!j) { el.hidden = true; return; }
+  el.innerHTML = 'Saving map ' + j.done + '/' + j.n + '<i><b style="width:' + Math.round(100 * j.done / j.n) + '%"></b></i><button type="button" data-m="cancel">Cancel</button>';
+  el.hidden = false;
+}
+async function saveArea() {
+  closeOverlays();
+  if (MV.saving) { toast('Already saving – see progress at the top.'); return; }
+  if (MV.mode !== 'map' || !MV.map) { toast('Saving needs the online map. Get a signal and tap Try map first.', 4500); return; }
+  if (!('caches' in window)) { toast('Offline map storage is not available in this browser.', 4500); return; }
+  if (!navigator.onLine) { toast('No signal – cannot download map tiles now.', 4000); return; }
+  const map = MV.map, z0 = Math.round(map.getZoom());
+  if (z0 < MAPCFG.saveMinZoom) { toast('Zoom in closer first (about street level). Saving large areas is not allowed by the map provider.', 5000); return; }
+  const b = map.getBounds(), urls = [], zs = [];
+  for (let z = z0; z <= Math.min(z0 + 2, 19); z++) {
+    const n = Math.pow(2, z), add = [];
+    const xa = Math.max(0, lon2x(b.getWest(), z)), xb = Math.min(n - 1, lon2x(b.getEast(), z)), ya = Math.max(0, lat2y(b.getNorth(), z)), yb = Math.min(n - 1, lat2y(b.getSouth(), z));
+    for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) add.push(MAPCFG.base.osm.url.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+    if (urls.length + add.length > MAPCFG.saveMax) break;
+    urls.push(...add); zs.push(z);
+  }
+  if (!urls.length) { toast('This area is too large – zoom in further.', 4000); return; }
+  const ok = await askConfirm('Download up to ' + urls.length + ' street-map tiles (zoom ' + zs[0] + (zs.length > 1 ? '–' + zs[zs.length - 1] : '') + ', about ' + Math.max(1, Math.round(urls.length * 0.02)) +
+    ' MB) so this area shows without signal? Satellite images are only kept for areas you have viewed.', 'Save', 'Save area for offline');
+  if (!ok) return;
+  const job = MV.saving = {stop: false, done: 0, got: 0, fail: 0, n: urls.length};
+  saveProgress();
+  try {
+    const cache = await caches.open(MAPCFG.tileCache), viaSW = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    let i = 0;
+    const worker = async () => { // two connections at most (tile usage policy)
+      while (!job.stop && i < urls.length) {
+        const u = urls[i++];
+        try {
+          if (!(await cache.match(u))) {
+            const r = await fetch(u, {mode: 'cors', credentials: 'omit'});
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            if (viaSW) await r.blob(); else await cache.put(u, r);
+            job.got++;
+          }
+        } catch (e) { job.fail++; if (job.fail >= 8 && job.fail > job.got) job.stop = true; }
+        job.done++; saveProgress();
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    if (!viaSW) await trimTiles(cache);
+  } catch (e) { job.fail++; }
+  MV.saving = null; saveProgress();
+  toast(job.done < job.n ? 'Stopped – ' + job.got + ' new tiles saved.' : 'Area saved for offline (' + job.got + ' new tiles' + (job.fail ? ', ' + job.fail + ' failed' : '') + ').', 4500);
+}
+
 /* ===== Events ===== */
-function setSite(s) { S.meta.site = s; saveMeta(); $$('.sitesw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.site === s))); if (S.tab === 'more') renderMore(); }
+function setSite(s) { S.meta.site = s; saveMeta(); $$('.sitesw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.site === s))); if (S.tab === 'more') renderMore(); if (S.tab === 'map' && MV.visible) refreshMap(false); }
 function wire() {
   $('nav.bnav').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]'); if (!b) return;
@@ -1649,7 +2262,7 @@ async function start() {
   await ensureOutfall();
   if (mode !== 'idb') { const b = $('#banner'); b.textContent = 'Device storage (IndexedDB) is blocked here: photos are kept only while this page stays open. Export often, or open the app directly in Chrome/Safari.'; b.style.display = 'block'; }
   else if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
-  S.tab = S.meta.tab && (SHEETS[S.meta.tab] || S.meta.tab === 'more') ? S.meta.tab : 'road';
+  S.tab = S.meta.tab && (SHEETS[S.meta.tab] || S.meta.tab === 'more' || S.meta.tab === 'map') ? S.meta.tab : 'road';
   wire();
   render();
   window.__ready = true;
