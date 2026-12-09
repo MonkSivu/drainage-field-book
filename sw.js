@@ -1,7 +1,7 @@
 /* Drainage Field Book – service worker. Precaches the app shell; cache-first; old caches removed on activate.
    Bump VERSION whenever index.html, the manifest or the icons change, so phones pick up the new files. */
 'use strict';
-const VERSION = 'v1';
+const VERSION = 'v2-photostamp';
 const CACHE = 'field-book-' + VERSION;
 const ASSETS = [
   './',
