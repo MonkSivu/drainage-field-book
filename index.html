@@ -625,6 +625,7 @@ async function saveRec(r, quiet) {
   r.updated = nowISO(); S.recs.set(r.id, r);
   setSave('saving');
   try { await Store.put('records', r); setSave('ok'); } catch (e) { setSave('err', e); }
+  if (r.photos && r.photos.length) queueStamp(r.photos);
   if (!quiet) updateCounts();
 }
 function scheduleSave(r) {
@@ -766,7 +767,7 @@ function summaryTags(r) {
   return t.join('');
 }
 function thumbsHTML(r, max) {
-  return (r.photos || []).slice(0, max || 6).map(pid => { const p = S.photos.get(pid); return p ? '<img src="' + p.thumb + '" alt="Photo ' + esc(p.no) + '">' : ''; }).join('');
+  return (r.photos || []).slice(0, max || 6).map(pid => { const p = S.photos.get(pid); return p ? '<img data-pid="' + pid + '" src="' + p.thumb + '" alt="Photo ' + esc(p.no) + '">' : ''; }).join('');
 }
 function cardHTML(r) {
   const canDup = r.sheet === 'road' || r.sheet === 'culvert';
@@ -837,7 +838,7 @@ function fieldHTML(fl, r) {
   }
 }
 function edPhotosHTML(r) {
-  const tiles = (r.photos || []).map(pid => { const p = S.photos.get(pid); return p ? '<button type="button" data-photo="' + pid + '" aria-label="View photo ' + esc(p.no) + '"><img src="' + p.thumb + '" alt=""><span>' + esc(p.no) + '</span></button>' : ''; }).join('');
+  const tiles = (r.photos || []).map(pid => { const p = S.photos.get(pid); return p ? '<button type="button" data-photo="' + pid + '" aria-label="View photo ' + esc(p.no) + '"><img data-pid="' + pid + '" src="' + p.thumb + '" alt=""><span>' + esc(p.no) + '</span></button>' : ''; }).join('');
   return '<div class="box" id="edPhotos"><h3>Photos (' + (r.photos || []).length + ')</h3>' + (tiles ? '<div class="ph-grid">' + tiles + '</div>' : '<p class="small">None yet. Photos are numbered and added to the Photo log automatically.</p>') +
     '<div class="row2"><label for="cam" class="btn grow" role="button">Take photo</label><label for="gal" class="btn sec grow" role="button">From gallery</label></div></div>';
 }
@@ -960,59 +961,311 @@ async function useGps(r) {
 }
 
 /* ===== Photos ===== */
+/* Every photo gets a fix at capture (or the record's position as fallback), a visible stamp burned into the JPEG
+   and a small EXIF block (time, GPS, description). The unstamped downscaled original is kept in the 'blobs' store
+   (field 'orig') so the stamp can be redone when the direction, context or position changes. 'full' is the stamped
+   JPEG and is what the viewer, thumbnails, exports and shares use. Photos saved before this change have no 'taken'
+   field: they load as before and count as "no GPS". */
+const STAMP_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const STALE_MS = 15 * 60000; // gallery photo older than this: the live fix is not where it was taken
 function loadImg(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Cannot decode image')); i.src = url; }); }
 function scaleTo(img, max, q) {
-  const W = img.naturalWidth, H = img.naturalHeight, s = Math.min(1, max / Math.max(W, H));
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, s = Math.min(1, max / Math.max(W, H));
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
-  return {data: c.toDataURL('image/jpeg', q), w, h};
+  const data = c.toDataURL('image/jpeg', q); c.width = c.height = 0;
+  return {data, w, h};
 }
 async function processImage(file) {
   const url = URL.createObjectURL(file);
-  try { const img = await loadImg(url); const full = scaleTo(img, 1280, 0.7), th = scaleTo(img, 320, 0.6); return {full: full.data, thumb: th.data, w: full.w, h: full.h}; }
-  finally { URL.revokeObjectURL(url); }
+  try {
+    const img = await loadImg(url), W = img.naturalWidth, H = img.naturalHeight, s = Math.min(1, 1280 / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+    return {c, orig: c.toDataURL('image/jpeg', 0.7), w, h};
+  } finally { URL.revokeObjectURL(url); }
+}
+// --- time helpers: photo time is kept as ISO local time with offset, e.g. 2026-12-10T09:42:15+02:00
+function isoLocal(d, offMin) {
+  if (offMin == null) offMin = -d.getTimezoneOffset();
+  const l = new Date(d.getTime() + offMin * 60000), a = Math.abs(offMin);
+  return l.getUTCFullYear() + '-' + pad(l.getUTCMonth() + 1) + '-' + pad(l.getUTCDate()) + 'T' + pad(l.getUTCHours()) + ':' + pad(l.getUTCMinutes()) + ':' + pad(l.getUTCSeconds()) +
+    (offMin < 0 ? '-' : '+') + pad(Math.floor(a / 60)) + ':' + pad(a % 60);
+}
+function fmtTaken(iso) {
+  const m = String(iso || '').match(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)([+-])(\d\d):(\d\d)$/); if (!m) return iso ? dt(iso) : '';
+  return m[1] + ' ' + m[2] + ' (UTC' + m[3] + (+m[4]) + (m[5] !== '00' ? ':' + m[5] : '') + ')';
+}
+const photoIso = p => p.taken || isoLocal(new Date(p.t));
+function photoFileName(p) { const s = photoIso(p); return p.no + '_' + s.slice(0, 10).replace(/-/g, '') + '_' + s.slice(11, 19).replace(/:/g, '') + '.jpg'; }
+// --- minimal EXIF reader (DateTimeOriginal, OffsetTimeOriginal, GPS) from the picked file
+function readExif(buf) {
+  const out = {};
+  try {
+    const v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+    let o = 2;
+    while (o + 10 <= v.byteLength) {
+      const m = v.getUint16(o); if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA || m === 0xFFD9) break;
+      const len = v.getUint16(o + 2);
+      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966 && v.getUint16(o + 8) === 0) { parseTiff(v, o + 10, Math.min(len - 8, v.byteLength - o - 10), out); break; }
+      o += 2 + len;
+    }
+  } catch (e) { /* unreadable EXIF: ignore */ }
+  return out;
+}
+function parseTiff(v, t, n, out) {
+  const le = v.getUint16(t) === 0x4949, ok = p => p >= 0 && p <= n && t + p <= v.byteLength;
+  const u8 = p => v.getUint8(t + p), u16 = p => v.getUint16(t + p, le), u32 = p => v.getUint32(t + p, le);
+  const SZ = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8};
+  const ifd = p => { const m = {}; if (!ok(p + 2)) return m; const c = u16(p); for (let i = 0; i < c && ok(p + 14 + i * 12); i++) { const e = p + 2 + i * 12; m[u16(e)] = {type: u16(e + 2), cnt: u32(e + 4), off: e + 8}; } return m; };
+  const vo = en => ((SZ[en.type] || 1) * en.cnt <= 4 ? en.off : u32(en.off));
+  const str = en => { if (!en) return ''; const p = vo(en); let s = ''; for (let i = 0; i < en.cnt && ok(p + i + 1); i++) { const ch = u8(p + i); if (!ch) break; s += String.fromCharCode(ch); } return s.trim(); };
+  const rat = (en, i) => { const p = vo(en) + i * 8; if (!ok(p + 8)) return NaN; const d = u32(p + 4); return d ? u32(p) / d : NaN; };
+  const i0 = ifd(u32(4));
+  if (i0[0x8769]) { const ex = ifd(u32(i0[0x8769].off)); out.dto = str(ex[0x9003]); out.off = str(ex[0x9011]); }
+  if (i0[0x8825]) {
+    const g = ifd(u32(i0[0x8825].off));
+    if (g[2] && g[4] && g[2].cnt >= 3 && g[4].cnt >= 3) {
+      const dms = en => rat(en, 0) + rat(en, 1) / 60 + rat(en, 2) / 3600;
+      let lat = dms(g[2]), lon = dms(g[4]);
+      if (str(g[1]) === 'S') lat = -lat; if (str(g[3]) === 'W') lon = -lon;
+      if (isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) {
+        out.gps = {lat: +lat.toFixed(7), lon: +lon.toFixed(7), acc: null, alt: null};
+        if (g[6]) { let a = rat(g[6], 0); if (g[5] && u8(vo(g[5])) === 1) a = -a; if (isFinite(a)) out.gps.alt = Math.round(a * 10) / 10; }
+        if (g[0x1F]) { const e = rat(g[0x1F], 0); if (isFinite(e)) out.gps.acc = Math.round(e); }
+      }
+    }
+  }
+}
+async function fileMeta(file) {
+  let ex = {};
+  try { if (file.slice && file.arrayBuffer) ex = readExif(await file.slice(0, 262144).arrayBuffer()); } catch (e) { /* ignore */ }
+  let d = null, off = null, src = 'now';
+  const m = ex.dto && ex.dto.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+  if (m && +m[1] > 1990) {
+    const om = ex.off && ex.off.match(/^([+-])(\d\d):?(\d\d)$/);
+    if (om) { off = (om[1] === '-' ? -1 : 1) * (+om[2] * 60 + +om[3]); d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - off * 60000); }
+    else d = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    src = 'exif';
+  }
+  if ((!d || isNaN(d)) && file.lastModified > 0) { d = new Date(file.lastModified); off = null; src = 'file'; }
+  if (!d || isNaN(d)) { d = new Date(); off = null; src = 'now'; }
+  return {iso: isoLocal(d, off), src, ms: d.getTime(), gps: ex.gps || null};
+}
+// --- position: the photo's own fix (gps / exif) wins; else the record's position; else none
+function getFix() {
+  return new Promise(res => {
+    let done = false; const fin = g => { if (!done) { done = true; res(g); } };
+    setTimeout(() => fin(null), 12000);
+    try {
+      navigator.geolocation.getCurrentPosition(p => {
+        const c = p.coords;
+        fin({lat: +c.latitude.toFixed(7), lon: +c.longitude.toFixed(7), acc: c.accuracy == null ? null : Math.round(c.accuracy),
+          alt: c.altitude == null ? null : Math.round(c.altitude * 10) / 10, t: new Date(p.timestamp || Date.now()).toISOString(), src: 'gps'});
+      }, e => { if (e && e.code === 1) setGpsOff(true); fin(null); }, {enableHighAccuracy: true, timeout: 10000, maximumAge: 30000});
+    } catch (e) { fin(null); }
+  });
+}
+function photoGeo(p) {
+  if (!p.taken) return {src: 'none'};
+  if (p.geo && (p.geo.src === 'gps' || p.geo.src === 'exif')) return p.geo;
+  const rec = S.recs.get(p.recId), log = S.recs.get(p.logId), g = (rec && rec.gps) || (log && log.gps);
+  return g ? {lat: g.lat, lon: g.lon, acc: null, alt: null, t: g.t || null, src: 'record'} : {src: 'none'};
+}
+function geoLine(g) {
+  if (!g || g.src === 'none') return 'GPS: not available';
+  let s = 'Lat ' + g.lat.toFixed(5) + ', Lon ' + g.lon.toFixed(5);
+  if (g.src === 'record') return s + ' (from record)';
+  if (g.acc != null) s += ' ±' + g.acc + ' m';
+  if (g.alt != null) s += ' · Alt ' + Math.round(g.alt) + ' m';
+  return s + (g.src === 'exif' ? ' (from photo file)' : '');
+}
+function stampLines(p) {
+  const rec = S.recs.get(p.recId), log = S.recs.get(p.logId), ctx = [];
+  const site = (log && log.f.site) || (rec && rec.f.site) || '';
+  if (site) ctx.push(site);
+  if (rec && rec.sheet !== 'photo' && SHEETS[rec.sheet]) {
+    ctx.push(SHEETS[rec.sheet].name.replace(/\s*\(.*?\)\s*$/, ''));
+    if (rec.sheet === 'culvert') { if (rec.f.ref) ctx.push('Ref ' + rec.f.ref); if (rec.f.site_n) ctx.push(rec.f.site_n); }
+    else if (rec.sheet === 'outfall') ctx.push('Item ' + rec.f.no);
+    else { const k = kmText(rec); if (k) ctx.push('km ' + k); if (rec.f.side) ctx.push(rec.f.side); }
+  } else { ctx.push(SHEETS.photo.name); if (log && log.f.ref) ctx.push(log.f.ref); }
+  const lines = [p.no + ' · ' + fmtTaken(p.taken), geoLine(photoGeo(p)), ctx.join(' · ')];
+  const look = log && log.f.looking, subj = log && log.f.subject;
+  if (look || subj) lines.push([look ? 'Looking ' + look : '', subj || ''].filter(Boolean).join(' · '));
+  return lines;
+}
+const asciiOnly = s => String(s || '').replace(/[–—]/g, '-').replace(/·/g, '|').replace(/±/g, '+/-').replace(/°/g, ' deg').replace(/[^\x20-\x7e]/g, '?');
+function photoDesc(p) {
+  const log = S.recs.get(p.logId), f = log ? log.f : {};
+  return asciiOnly([p.no, f.ref, f.site, f.looking ? 'Looking ' + f.looking : '', f.subject].filter(Boolean).join(' | '));
+}
+const stampKey = p => JSON.stringify([stampLines(p), photoGeo(p), photoDesc(p)]);
+function drawStamp(c, lines) {
+  const x = c.getContext('2d'), w = c.width, h = c.height;
+  const fs = Math.max(12, Math.min(42, Math.round(Math.min(w, h) * 0.034)));
+  const lh = Math.round(fs * 1.3), px = Math.round(fs * 0.6), py = Math.round(fs * 0.45), bh = lines.length * lh + 2 * py, maxW = w - 2 * px;
+  x.save();
+  x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, h - bh, w, bh);
+  x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,0.7)'; x.shadowBlur = Math.max(1, fs * 0.12);
+  lines.forEach((s, i) => {
+    x.font = (i === 0 ? '700 ' : '500 ') + fs + 'px ' + STAMP_FONT;
+    let t = s; if (x.measureText(t).width > maxW) { while (t.length > 1 && x.measureText(t + '…').width > maxW) t = t.slice(0, -1); t += '…'; }
+    x.fillText(t, px, h - bh + py + i * lh + lh / 2);
+  });
+  x.restore();
+}
+// --- minimal EXIF writer (little-endian TIFF in an APP1 segment)
+function exifBytes(p, g) {
+  const asc = (tag, s) => { const b = Array.from(asciiOnly(s), ch => ch.charCodeAt(0)); b.push(0); return {tag, type: 2, count: b.length, bytes: b}; };
+  const u32le = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const rats = (tag, a) => ({tag, type: 5, count: a.length, bytes: [].concat(...a.map(r => u32le(r[0]).concat(u32le(r[1]))))});
+  const byt = (tag, a) => ({tag, type: 1, count: a.length, bytes: a.slice()});
+  const und = (tag, a) => ({tag, type: 7, count: a.length, bytes: a.slice()});
+  const ptr = tag => ({tag, type: 4, count: 1, bytes: [0, 0, 0, 0]});
+  const dms = a => { const T = Math.round(Math.abs(a) * 3.6e7), d = Math.floor(T / 3.6e7), m = Math.floor((T - d * 3.6e7) / 6e5); return [[d, 1], [m, 1], [T - d * 3.6e7 - m * 6e5, 10000]]; };
+  const iso = photoIso(p), dto = iso.slice(0, 10).replace(/-/g, ':') + ' ' + iso.slice(11, 19), off = iso.slice(19);
+  const ifd0 = [asc(0x010E, photoDesc(p)), asc(0x0131, APP.name), asc(0x0132, dto), ptr(0x8769)];
+  const exif = [und(0x9000, [48, 50, 51, 50]), asc(0x9003, dto), asc(0x9004, dto), asc(0x9010, off), asc(0x9011, off)];
+  let gps = null;
+  if (g && g.src !== 'none') {
+    const ut = new Date(g.src === 'gps' && g.t ? g.t : iso);
+    const method = g.src === 'gps' ? 'GPS' : g.src === 'exif' ? 'PHOTO FILE' : 'RECORD POSITION';
+    gps = [byt(0x0000, [2, 3, 0, 0]), asc(0x0001, g.lat < 0 ? 'S' : 'N'), rats(0x0002, dms(g.lat)), asc(0x0003, g.lon < 0 ? 'W' : 'E'), rats(0x0004, dms(g.lon)),
+      rats(0x0007, [[ut.getUTCHours(), 1], [ut.getUTCMinutes(), 1], [ut.getUTCSeconds(), 1]]), asc(0x0012, 'WGS-84'),
+      und(0x001B, [65, 83, 67, 73, 73, 0, 0, 0].concat(Array.from(method, ch => ch.charCodeAt(0)))),
+      asc(0x001D, ut.getUTCFullYear() + ':' + pad(ut.getUTCMonth() + 1) + ':' + pad(ut.getUTCDate()))];
+    if (g.alt != null && isFinite(g.alt)) gps.push(byt(0x0005, [g.alt < 0 ? 1 : 0]), rats(0x0006, [[Math.round(Math.abs(g.alt) * 100), 100]]));
+    if (g.acc != null && isFinite(g.acc)) gps.push(rats(0x001F, [[Math.round(g.acc * 10), 10]]));
+    ifd0.push(ptr(0x8825));
+  }
+  const size = es => es.reduce((s, e) => s + (e.bytes.length > 4 ? e.bytes.length + (e.bytes.length & 1) : 0), 2 + es.length * 12 + 4);
+  const o0 = 8, oE = o0 + size(ifd0), oG = oE + size(exif), total = oG + (gps ? size(gps) : 0);
+  ifd0.forEach(e => { if (e.tag === 0x8769) e.bytes = u32le(oE); if (e.tag === 0x8825) e.bytes = u32le(oG); });
+  const u8 = new Uint8Array(total), dv = new DataView(u8.buffer);
+  u8.set([0x49, 0x49, 42, 0, 8, 0, 0, 0]);
+  const write = (off, es) => {
+    es.sort((a, b) => a.tag - b.tag);
+    dv.setUint16(off, es.length, true); let data = off + 2 + es.length * 12 + 4;
+    es.forEach((e, i) => {
+      const q = off + 2 + i * 12; dv.setUint16(q, e.tag, true); dv.setUint16(q + 2, e.type, true); dv.setUint32(q + 4, e.count, true);
+      if (e.bytes.length <= 4) u8.set(e.bytes, q + 8); else { dv.setUint32(q + 8, data, true); u8.set(e.bytes, data); data += e.bytes.length + (e.bytes.length & 1); }
+    });
+    dv.setUint32(off + 2 + es.length * 12, 0, true);
+  };
+  write(o0, ifd0); write(oE, exif); if (gps) write(oG, gps);
+  const seg = new Uint8Array(10 + total);
+  seg.set([0xFF, 0xE1, ((total + 8) >> 8) & 255, (total + 8) & 255, 0x45, 0x78, 0x69, 0x66, 0, 0]); seg.set(u8, 10);
+  return seg;
+}
+function dataUrlBytes(url) { const bin = atob(url.slice(url.indexOf(',') + 1)), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+function bytesDataUrl(u8) { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return 'data:image/jpeg;base64,' + btoa(s); }
+function withExif(jpegUrl, seg) {
+  const j = dataUrlBytes(jpegUrl);
+  let o = 2; if (j[2] === 0xFF && j[3] === 0xE0) o = 4 + ((j[4] << 8) | j[5]); // drop the JFIF APP0 so EXIF APP1 follows SOI
+  const out = new Uint8Array(2 + seg.length + j.length - o);
+  out.set(j.subarray(0, 2)); out.set(seg, 2); out.set(j.subarray(o), 2 + seg.length);
+  return bytesDataUrl(out);
+}
+// Stamp the (unstamped) canvas in place, add EXIF; returns the stamped JPEG, a stamped thumbnail and the stamp key.
+function stampCanvas(p, c) {
+  const geo = photoGeo(p), key = stampKey(p);
+  drawStamp(c, stampLines(p));
+  const full = withExif(c.toDataURL('image/jpeg', 0.7), exifBytes(p, geo));
+  const thumb = scaleTo(c, 320, 0.6).data;
+  c.width = c.height = 0;
+  return {full, thumb, key, geo};
+}
+const STAMP = {q: Promise.resolve(), pend: new Set(), tm: null};
+function queueStamp(pids) { (pids || []).forEach(id => STAMP.pend.add(id)); clearTimeout(STAMP.tm); STAMP.tm = setTimeout(runStamps, 600); }
+function runStamps() {
+  clearTimeout(STAMP.tm); STAMP.tm = null;
+  const ids = Array.from(STAMP.pend); STAMP.pend.clear();
+  ids.forEach(id => { STAMP.q = STAMP.q.then(() => restamp(id)).catch(e => console.warn('Photo stamp not updated:', e)); });
+  return STAMP.q;
+}
+const flushStamps = () => runStamps();
+async function restamp(pid) {
+  const p = S.photos.get(pid); if (!p || !p.taken) return;
+  if (stampKey(p) === p.stampKey) return;
+  const b = await Store.get('blobs', pid); if (!b || !b.orig) return;
+  const img = await loadImg(b.orig);
+  const c = document.createElement('canvas'); c.width = p.w || img.naturalWidth; c.height = p.h || img.naturalHeight;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const st = stampCanvas(p, c);
+  if (!S.photos.has(pid)) return; // deleted meanwhile
+  p.thumb = st.thumb; p.stampKey = st.key; p.geo = st.geo;
+  await Store.put('blobs', {id: pid, full: st.full, orig: b.orig});
+  await Store.put('photos', p);
+  $$('img[data-pid="' + pid + '"]').forEach(i => { i.src = p.thumb; });
+  if (S.viewPhoto === pid) { $('#vImg').src = st.full; $('#vInfo').textContent = viewerInfo(p); }
+}
+function applyFix(pid, g) {
+  const p = S.photos.get(pid); if (!p || (p.geo && p.geo.src === 'exif')) return;
+  p.geo = g; Store.put('photos', p).catch(e => setSave('err', e));
+  const log = S.recs.get(p.logId);
+  if (log) {
+    if (!log.gps) { log.gps = {lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6), acc: g.acc, t: g.t}; if (S.edit === log.id) refreshEdGps(log); }
+    if (!/\d+\.\d{4,}\s*,/.test(log.f.kmgps || '')) {
+      log.f.kmgps = [String(log.f.kmgps || '').replace(/[\s,\/]+$/, ''), g.lat.toFixed(6) + ', ' + g.lon.toFixed(6)].filter(Boolean).join(' / ');
+      const k = $('#f_kmgps'); if (k && S.edit === log.id) k.value = log.f.kmgps;
+    }
+    saveRec(log, true);
+  }
+  queueStamp([pid]);
+}
+function viewerInfo(p) {
+  const log = S.recs.get(p.logId), rec = S.recs.get(p.recId);
+  return (p.taken ? fmtTaken(p.taken) : dt(p.t)) + ' · ' + geoLine(photoGeo(p)) + ' · ' + p.w + '×' + p.h + (log && log.f.looking ? ' · looking ' + log.f.looking : '') + (rec && rec !== log ? ' · ' + recTitle(rec) : '');
 }
 function nextPhotoNo() { S.meta.photoSeq = (S.meta.photoSeq || 0) + 1; return 'P' + pad(S.meta.photoSeq, 3); }
 const appendTok = (s, t) => (s ? String(s).trim().replace(/[,;]\s*$/, '') + ', ' : '') + t;
 const removeTok = (s, t) => String(s || '').split(/\s*[,;]\s*/).filter(x => x && x !== t).join(', ');
 async function addPhoto(rec, file) {
-  let img;
-  try { toast('Processing photo…', 10000); img = await processImage(file); } catch (e) { toast('Could not read photo: ' + e.message, 4000); return null; }
+  let img, fm;
+  try {
+    toast('Processing photo…', 10000);
+    fm = await fileMeta(file);
+  } catch (e) { fm = {iso: isoLocal(new Date()), src: 'now', ms: Date.now(), gps: null}; }
+  // ask for a fresh position straight away (not for old gallery photos, nor when the file already carries GPS)
+  const fixP = (ENV.gps && !fm.gps && Date.now() - fm.ms < STALE_MS) ? getFix() : null;
+  try { img = await processImage(file); } catch (e) { toast('Could not read photo: ' + e.message, 4000); return null; }
   const no = nextPhotoNo(); await saveMeta();
-  const pid = uid(), t = nowISO();
+  const pid = uid(), t = nowISO(), hm = fm.iso.slice(11, 16);
   let log;
   if (rec.sheet === 'photo' && (!rec.photos || !rec.photos.length)) {
-    log = rec; log.f.photoNo = no; log.f.time = hhmm(t);
+    log = rec; log.f.photoNo = no; log.f.time = hm;
   } else if (rec.sheet === 'photo') {
-    log = newRec('photo', {photoNo: no, time: hhmm(t), site: rec.f.site, kmgps: rec.f.kmgps, subject: rec.f.subject, ref: rec.f.ref});
+    log = newRec('photo', {photoNo: no, time: hm, site: rec.f.site, kmgps: rec.f.kmgps, subject: rec.f.subject, ref: rec.f.ref});
   } else {
-    log = newRec('photo', {photoNo: no, time: hhmm(t), site: siteFor(rec), kmgps: locFor(rec), subject: subjectFor(rec), ref: refFor(rec)});
+    log = newRec('photo', {photoNo: no, time: hm, site: siteFor(rec), kmgps: locFor(rec), subject: subjectFor(rec), ref: refFor(rec)});
     log.linked = rec.id;
     rec.photos = rec.photos || []; rec.photos.push(pid); rec.f.photos = appendTok(rec.f.photos, no);
   }
   log.photos = log.photos || []; log.photos.push(pid);
   delete rec.untouched;
-  const ph = {id: pid, no, recId: (rec.sheet === 'photo' ? log.id : rec.id), logId: log.id, t, w: img.w, h: img.h, thumb: img.thumb};
+  const known = S.recs.has(log.id); S.recs.set(log.id, log); // stamp context needs the log entry
+  const ph = {id: pid, no, recId: (rec.sheet === 'photo' ? log.id : rec.id), logId: log.id, t, w: img.w, h: img.h, thumb: '',
+    taken: fm.iso, tSrc: fm.src, geo: fm.gps ? Object.assign({t: null, src: 'exif'}, fm.gps) : null};
+  let st;
+  try { st = stampCanvas(ph, img.c); } catch (e) { if (!known) S.recs.delete(log.id); toast('Could not stamp photo: ' + e.message, 4000); return null; }
+  ph.thumb = st.thumb; ph.stampKey = st.key; ph.geo = st.geo;
   try {
     setSave('saving');
-    await Store.put('blobs', {id: pid, full: img.full});
+    await Store.put('blobs', {id: pid, full: st.full, orig: img.orig});
     await Store.put('photos', ph);
     S.photos.set(pid, ph);
     await saveRec(log, true);
     if (log !== rec) await saveRec(rec, true);
     updateCounts();
-  } catch (e) { setSave('err', e); return null; }
+  } catch (e) { if (!known) S.recs.delete(log.id); setSave('err', e); return null; }
   toast('Saved ' + no);
   if (S.edit === rec.id) refreshEdPhotos(rec);
-  // quick GPS tag for the photo-log entry (non-blocking)
-  if (ENV.gps) {
-    navigator.geolocation.getCurrentPosition(p => {
-      const g = toGps(p); if (!log.gps) log.gps = g;
-      if (!/\d+\.\d{4,}\s*,/.test(log.f.kmgps || '')) log.f.kmgps = appendTok(log.f.kmgps ? log.f.kmgps.replace(/,\s*$/, '') : '', g.lat.toFixed(6) + ' ' + g.lon.toFixed(6)).replace(/^, /, '');
-      saveRec(log, true);
-    }, () => {}, {enableHighAccuracy: true, maximumAge: 60000, timeout: 10000});
-  }
+  // late fix: update the photo's position, the log entry and the stamp when it arrives
+  if (fixP) fixP.then(g => { if (g) applyFix(pid, g); });
   return log;
 }
 async function handleFiles(files, rec, input) {
@@ -1044,10 +1297,9 @@ async function openViewer(pid) {
   const p = S.photos.get(pid); if (!p) return;
   S.viewPhoto = pid;
   const b = await Store.get('blobs', pid);
-  const log = S.recs.get(p.logId), rec = S.recs.get(p.recId);
   $('#vT').textContent = 'Photo ' + p.no;
   $('#vImg').src = b ? b.full : p.thumb; $('#vImg').alt = 'Photo ' + p.no;
-  $('#vInfo').textContent = dt(p.t) + ' · ' + p.w + '×' + p.h + (log && log.f.looking ? ' · looking ' + log.f.looking : '') + (rec && rec !== log ? ' · ' + recTitle(rec) : '');
+  $('#vInfo').textContent = viewerInfo(p);
   $('#viewer').hidden = false;
 }
 function closeViewer() { $('#viewer').hidden = true; $('#vImg').removeAttribute('src'); S.viewPhoto = null; }
@@ -1069,31 +1321,39 @@ async function removePhoto(pid, keepLog) {
 const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
 const csvJoin = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 const COMMON = ['Lat', 'Long', 'GPS acc (m)', 'GPS fix time', 'Created', 'Updated', 'Record ID'];
+const PHOTO_COLS = ['Photo lat', 'Photo long', 'Photo GPS acc (m)', 'Photo alt (m)', 'Photo time', 'Photo time source', 'Photo position source'];
+function photoVals(r) {
+  const p = r.sheet === 'photo' ? (r.photos || []).map(id => S.photos.get(id)).find(Boolean) : null;
+  if (!p) return PHOTO_COLS.map(() => '');
+  const g = photoGeo(p), has = g.src !== 'none';
+  return [has ? g.lat : '', has ? g.lon : '', has && g.acc != null ? g.acc : '', has && g.alt != null ? g.alt : '', photoIso(p), p.tSrc || 'unknown', g.src];
+}
 const commonVals = r => [r.gps ? r.gps.lat : '', r.gps ? r.gps.lon : '', r.gps ? r.gps.acc : '', r.gps ? dt(r.gps.t) : '', dt(r.created), dt(r.updated), r.id];
 function sheetCSVRows(key) {
   const sh = SHEETS[key], extra = key === 'road' ? ['km from', 'km to'] : [];
-  const rows = [['Sheet', 'Rec no.'].concat(sh.fields.map(f => f.l), extra, COMMON)];
-  recsOf(key).forEach((r, i) => rows.push([sh.name, i + 1].concat(sh.fields.map(f => fieldText(f, r)), key === 'road' ? [fmtKm(r.f.km_from), fmtKm(r.f.km_to)] : [], commonVals(r))));
+  const rows = [['Sheet', 'Rec no.'].concat(sh.fields.map(f => f.l), extra, COMMON, key === 'photo' ? PHOTO_COLS : [])];
+  recsOf(key).forEach((r, i) => rows.push([sh.name, i + 1].concat(sh.fields.map(f => fieldText(f, r)), key === 'road' ? [fmtKm(r.f.km_from), fmtKm(r.f.km_to)] : [], commonVals(r), key === 'photo' ? photoVals(r) : [])));
   return rows;
 }
 function combinedCSV() {
   const cols = [];
   ORDER.forEach(k => SHEETS[k].fields.forEach(f => { if (cols.indexOf(f.l) < 0) cols.push(f.l); }));
-  const rows = [['Sheet', 'Rec no.'].concat(cols, COMMON)];
+  const rows = [['Sheet', 'Rec no.'].concat(cols, COMMON, PHOTO_COLS)];
   ORDER.forEach(k => recsOf(k).forEach((r, i) => {
     const row = new Array(cols.length).fill('');
     SHEETS[k].fields.forEach(f => { row[cols.indexOf(f.l)] = fieldText(f, r); });
-    rows.push([SHEETS[k].name, i + 1].concat(row, commonVals(r)));
+    rows.push([SHEETS[k].name, i + 1].concat(row, commonVals(r), photoVals(r)));
   }));
   return csvJoin(rows);
 }
 function filePrefix() { const d = (S.meta.date || todayLocal()).replace(/-/g, ''); return (d.length === 8 ? d.slice(2) : 'undated') + '_DrainageFieldBook'; }
 async function jsonExport() {
+  await flushStamps();
   const blobs = await Store.all('blobs'), bm = new Map(blobs.map(b => [b.id, b.full]));
   return JSON.stringify({app: APP.name, version: APP.ver, exported: nowISO(), meta: S.meta,
     sheets: ORDER.map(k => ({key: k, name: SHEETS[k].name, columns: SHEETS[k].fields.map(f => f.l)})),
     records: Array.from(S.recs.values()),
-    photos: Array.from(S.photos.values()).map(p => Object.assign({}, p, {full: bm.get(p.id) || null}))});
+    photos: Array.from(S.photos.values()).map(p => Object.assign({}, p, {file: photoFileName(p), full: bm.get(p.id) || null}))});
 }
 function reportBody() {
   const m = S.meta;
@@ -1105,9 +1365,9 @@ function reportBody() {
     h += '<h2>' + esc(sh.code + ' – ' + sh.name) + ' (' + (k === 'outfall' ? '15 items' : recs.length + ' records') + ')</h2><p class="note">' + esc(sh.sub) + '</p>';
     if (k === 'road' && (m.startAt || m.startGps || m.direction)) h += '<p class="note">Start km 0.000 at: ' + esc(m.startAt || '–') + (m.startGps ? ' (GPS ' + esc(gpsText(m.startGps)) + ')' : '') + ' · Direction: ' + esc(m.direction || '–') + '</p>';
     if (k === 'photo') {
-      h += '<table><thead><tr><th>Photo</th>' + sh.fields.map(f => '<th>' + esc(f.l) + '</th>').join('') + '</tr></thead><tbody>' +
+      h += '<table><thead><tr><th>Photo</th>' + sh.fields.map(f => '<th>' + esc(f.l) + '</th>').join('') + '<th>Photo time / position</th></tr></thead><tbody>' +
         recs.map(r => '<tr><td>' + (r.photos || []).map(pid => { const p = S.photos.get(pid); return p ? '<img class="lt" src="' + p.thumb + '" alt="' + esc(p.no) + '">' : ''; }).join('') + '</td>' +
-          sh.fields.map(f => '<td>' + esc(fieldText(f, r)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+          sh.fields.map(f => '<td>' + esc(fieldText(f, r)) + '</td>').join('') + '<td>' + (r.photos || []).map(pid => { const p = S.photos.get(pid); return p ? esc((p.taken ? fmtTaken(p.taken) : dt(p.t)) + ' · ' + geoLine(photoGeo(p))) : ''; }).join('<br>') + '</td></tr>').join('') + '</tbody></table>';
       return;
     }
     if (!recs.length) { h += '<p class="note">No records.</p>'; return; }
@@ -1165,14 +1425,13 @@ async function sharePhotos() {
   const ps = Array.from(S.photos.values()).sort((a, b) => a.no < b.no ? -1 : 1);
   if (!ps.length) { toast('No photos'); return; }
   toast('Preparing ' + ps.length + ' photos…');
+  await flushStamps();
   const files = [];
   for (const p of ps) {
     const b = await Store.get('blobs', p.id); if (!b) continue;
-    const log = S.recs.get(p.logId);
-    const ref = log && log.f.ref ? '_' + log.f.ref.replace(/[^\w.-]+/g, '-').slice(0, 40) : '';
     const bin = atob(b.full.split(',')[1]), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    files.push(new File([u8], p.no + ref + '.jpg', {type: 'image/jpeg'}));
+    files.push(new File([u8], photoFileName(p), {type: 'image/jpeg'}));
   }
   await shareFiles(files, filePrefix() + ' photos');
 }
@@ -1258,6 +1517,7 @@ function wire() {
   $('#main').addEventListener('click', async e => {
     const b = e.target.closest('[data-act],[data-x],[data-site]'); if (!b) return;
     const id = b.dataset.id, a = b.dataset.act, x = b.dataset.x;
+    if (x) await flushStamps();
     if (b.dataset.site && !a && !x) return setSite(b.dataset.site);
     if (a === 'open') openEditor(id);
     else if (a === 'add') addRec(S.tab);
