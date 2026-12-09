@@ -8,7 +8,8 @@ An offline field form for roadside drainage assessments, built as an installable
   - Outfall checklist (15 items)
   - Photo log
 - **Phone features:** photos from the camera or gallery, numbered automatically and logged. GPS fix or typed coordinates. Two site names, editable under *Export & setup*.
-- **Storage:** all data stays on the device in IndexedDB. Nothing is uploaded.
+- **Map tab:** records and photos on an OpenStreetMap street map or Esri satellite imagery, with your live position. Map tiles you view are kept for offline use (up to about 2000), and *Save this area* downloads a small area before you lose signal. With no signal and no saved tiles, it shows a plain plot of the positions instead.
+- **Storage:** all data stays on the device in IndexedDB. Nothing is uploaded. The map only downloads map images (tiles) for the area on screen.
 - **Export:**
   - CSV for each sheet or combined
   - JSON backup with full-size photos (it can be imported again)
@@ -31,3 +32,4 @@ On iPhone, open the URL in Safari, tap **Share**, then **Add to Home Screen**.
 - `manifest.webmanifest`: install metadata
 - `sw.js`: service worker that caches the app for offline use. Bump `VERSION` when any file changes.
 - `icons/`: app icons (192, 512, maskable 512)
+- `vendor/`: Leaflet 1.9.4 map library (leaflet.js, leaflet.css), unmodified
