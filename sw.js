@@ -4,7 +4,7 @@
    capped at TILE_MAX tiles, oldest dropped first.
    Bump VERSION whenever index.html, the manifest, the icons or the vendor files change, so phones pick up the new files. */
 'use strict';
-const VERSION = 'v3-map';
+const VERSION = 'v4-pageview';
 const CACHE = 'field-book-' + VERSION;
 const ASSETS = [
   './',

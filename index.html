@@ -316,6 +316,16 @@ nav.bnav button:has(.ti)::before{display:none}
 .stack{display:flex;flex-direction:column;gap:10px}
 .more .row2 .btn{flex:1 1 72px;padding-left:8px;padding-right:8px}
 #printArea{display:none}
+/* full-screen page view (report / all photos): what the browser's own Print / Save page / Share sees */
+body.pageview{padding:0!important;background:#fff!important;overflow:auto!important}
+body.pageview>*:not(#printArea){display:none!important}
+body.pageview #printArea{display:block;padding:0 12px 40px;color:#000;background:#fff}
+.pv-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;padding:10px 0;background:#fff;border-bottom:1px solid #ddd}
+.pv-bar .btn{flex:1 1 0}
+.pv-hint{margin:10px 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:#444}
+.pv-ph figure{margin:0 0 18px}
+.pv-ph img{display:block;width:100%;height:auto;background:#eee;min-height:120px}
+.pv-ph figcaption{margin-top:4px;font:13px/1.35 Arial,Helvetica,sans-serif;color:#000}
 
 /* ---------- Wider screens, fallbacks, motion, print ---------- */
 @media (min-width:700px){
@@ -329,6 +339,9 @@ nav.bnav button:has(.ti)::before{display:none}
   body{padding:0;background:#fff}
   body.printing>*:not(#printArea){display:none!important}
   body.printing #printArea{display:block}
+  body.pageview .pv-bar,body.pageview .pv-hint{display:none!important}
+  body.pageview #printArea{padding:0}
+  .pv-ph figure{break-inside:avoid}
 }
 
 /* ---------- Map tab ---------- */
@@ -501,7 +514,7 @@ body.maptab{overflow:hidden;padding-bottom:0}
 <script>
 'use strict';
 /* ===== Config ===== */
-const APP = {name:'Drainage Field Book', ver:'1.0', db:'drainage_field_book'};
+const APP = {name:'Drainage Field Book', ver:'1.1', db:'drainage_field_book'};
 const COND_HINT = 'Condition 1 good / 2 fair / 3 poor (partly blocked/eroded) / 4 very poor / 5 failed or absent where needed.';
 const LOOK = ['N','NE','E','SE','S','SW','W','NW','upstream','downstream'];
 const DEFAULT_SITES = ['Site A','Site B'];
@@ -1508,13 +1521,43 @@ async function sharePhotos() {
   }
   await shareFiles(files, filePrefix() + ' photos');
 }
+/* Page view: the report or all photos fill the screen until Back is tapped, so the browser's own
+   Print / Save as PDF / Share page (and long-press "Save image") work on browsers that print the
+   visible screen or fire afterprint early (e.g. Huawei Browser). */
+let pvURLs = [];
+function openPageView(inner, hint) {
+  const pa = $('#printArea');
+  pa.innerHTML = '<div class="pv-bar"><button type="button" class="btn sec" id="pvBack">‹ Back</button><button type="button" class="btn" id="pvPrint">Print / Save PDF</button></div>' +
+    '<p class="pv-hint">' + hint + '</p>' + inner;
+  document.body.classList.add('pageview'); window.scrollTo(0, 0);
+  $('#pvBack').onclick = () => closePageView();
+  $('#pvPrint').onclick = () => { try { window.print(); } catch (e) { toast('Use the browser menu ⋮ → Print / Share instead.', 4500); } };
+  try { history.pushState({pv: 1}, ''); } catch (e) { /* ignore */ }
+}
+function closePageView(fromPop) {
+  if (!document.body.classList.contains('pageview')) return;
+  document.body.classList.remove('pageview'); $('#printArea').innerHTML = '';
+  pvURLs.forEach(u => URL.revokeObjectURL(u)); pvURLs = [];
+  if (!fromPop) { try { if (history.state && history.state.pv) history.back(); } catch (e) { /* ignore */ } }
+  render();
+}
 function printReport() {
   if (inArt()) { download(filePrefix() + '_report.html', reportDoc(), 'text/html;charset=utf-8'); return; }
-  const pa = $('#printArea'); pa.innerHTML = reportBody();
-  document.body.classList.add('printing');
-  const done = () => { document.body.classList.remove('printing'); pa.innerHTML = ''; window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  setTimeout(() => { try { window.print(); } catch (e) { toast('Print not available – download the report instead.', 4000); done(); } }, 200);
+  openPageView(reportBody(), 'Report view. Tap <b>Print / Save PDF</b>, or if that prints the wrong page use the browser menu <b>⋮ → Print</b> (or Share → Save as PDF). Tap Back to return.');
+}
+async function showAllPhotos() {
+  const ps = Array.from(S.photos.values()).sort((a, b) => a.no < b.no ? -1 : 1);
+  if (!ps.length) { toast('No photos'); return; }
+  toast('Loading ' + ps.length + ' photos…');
+  await flushStamps();
+  openPageView('<div class="pv-ph" id="pvPh">' + ps.map(p => '<figure><img data-pid="' + p.id + '" alt="Photo ' + esc(p.no) + '"><figcaption><b>' + esc(p.no) + '</b> · ' + esc(photoFileName(p)) + (p.site ? ' · ' + esc(p.site) : '') + '</figcaption></figure>').join('') + '</div>',
+    ps.length + ' photos, full size. <b>Long-press a photo → Save image</b> (or Download image) to put it in your gallery. Tap Back to return.');
+  for (const img of $$('#pvPh img')) { // one at a time keeps memory low on 80+ photos
+    if (!document.body.classList.contains('pageview')) return;
+    const b = await Store.get('blobs', img.dataset.pid); if (!b) continue;
+    try { const u = URL.createObjectURL(await (await fetch(b.full)).blob()); pvURLs.push(u); img.src = u; }
+    catch (e) { img.src = b.full; }
+  }
 }
 async function importJSON(file) {
   let d;
@@ -1547,7 +1590,9 @@ async function renderMore() {
   else if (art && !ENV.dl) exp = '<p class="help">Downloads are not available in this view. Your records stay saved on this phone; open the app file directly in Chrome/Safari to export.</p>';
   else exp = (art ? '' : '<button type="button" class="btn" data-x="all">Download all (CSV + JSON + report)</button>') +
     (ENV.share ? '<button type="button" class="btn" data-x="share">Share files (email / WhatsApp / Drive)</button><button type="button" class="btn sec" data-x="sharephotos">Share photos as JPEGs</button>' : '') +
-    (art ? '<button type="button" class="btn" data-x="report">Download report (.html)</button>' : '<button type="button" class="btn sec" data-x="print">Print report / save as PDF</button>') +
+    (art ? '<button type="button" class="btn" data-x="report">Download report (.html)</button>' : '<button type="button" class="btn sec" data-x="print">Open report (print / save as PDF)</button>') +
+    '<button type="button" class="btn sec" data-x="allphotos">View all photos (long-press to save)</button>' +
+    '<p class="small">Downloaded files go to the phone\'s <b>Downloads</b> folder (in Huawei Browser: menu → Downloads; or Files → Download/Browser).</p>' +
     '<div class="row2">' + ORDER.map(k => '<button type="button" class="btn sec grow" data-x="csv" data-k="' + k + '">CSV: ' + esc(SHEETS[k].code) + '</button>').join('') + '</div>' +
     '<div class="row2"><button type="button" class="btn sec grow" data-x="combined">Combined CSV</button><button type="button" class="btn sec grow" data-x="json">JSON + photos</button>' + (art ? '' : '<button type="button" class="btn sec grow" data-x="report">Report .html</button>') + '</div>';
   $('#main').innerHTML = '<div class="more">' +
@@ -2141,6 +2186,7 @@ function wire() {
     else if (x === 'share') { toast('Preparing files…'); shareFiles(await buildShareFiles(), filePrefix()); }
     else if (x === 'sharephotos') sharePhotos();
     else if (x === 'print') printReport();
+    else if (x === 'allphotos') showAllPhotos();
     else if (x === 'csv') download(filePrefix() + '_' + SHEETS[b.dataset.k].code + '_' + SHEETS[b.dataset.k].name.replace(/\W+/g, '_') + '.csv', csvJoin(sheetCSVRows(b.dataset.k)), 'text/csv;charset=utf-8');
     else if (x === 'combined') download(filePrefix() + '_all_sheets.csv', combinedCSV(), 'text/csv;charset=utf-8');
     else if (x === 'json') { if (await download(filePrefix() + '_backup_with_photos.json', await jsonExport(), 'application/json')) { S.meta.lastExport = nowISO(); saveMeta(); } }
@@ -2208,6 +2254,7 @@ function wire() {
   $('#edDone').addEventListener('click', () => closeEditor());
   $('#edBack').addEventListener('click', () => closeEditor());
   window.addEventListener('popstate', () => {
+    if (document.body.classList.contains('pageview')) { closePageView(true); return; }
     if (!$('#viewer').hidden) { closeViewer(); try { history.pushState({ed: S.edit}, ''); } catch (e) { /* ignore */ } return; }
     if (S.edit) closeEditor(true);
   });
