@@ -514,7 +514,7 @@ body.maptab{overflow:hidden;padding-bottom:0}
 <script>
 'use strict';
 /* ===== Config ===== */
-const APP = {name:'Drainage Field Book', ver:'1.1', db:'drainage_field_book'};
+const APP = {name:'Drainage Field Book', ver:'1.2', db:'drainage_field_book'};
 const COND_HINT = 'Condition 1 good / 2 fair / 3 poor (partly blocked/eroded) / 4 very poor / 5 failed or absent where needed.';
 const LOOK = ['N','NE','E','SE','S','SW','W','NW','upstream','downstream'];
 const DEFAULT_SITES = ['Site A','Site B'];
@@ -1477,19 +1477,46 @@ async function download(name, data, type) {
     try { await ENV.dl.save({filename: name, data}); toast('Saved ' + name); return true; }
     catch (e) { toast('Download declined or failed' + (e && e.message ? ': ' + e.message : '') + '. Data is still on this phone.', 5000); return false; }
   }
-  const blob = data instanceof Blob ? data : new Blob([data], {type});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.rel = 'noopener';
+  const a = document.createElement('a'); a.href = await fileURL(name, data, type); a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+  setTimeout(() => { if (a.href.startsWith('blob:')) URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+  toast('Saving ' + name + ' → Downloads', 3000);
   return true;
 }
+/* A real same-origin URL served by the service worker (with Content-Disposition: attachment) where possible:
+   browsers that ignore blob: downloads (e.g. Huawei Browser) still hand these to their download manager.
+   Falls back to a blob: URL. */
+async function fileURL(name, data, type) {
+  const blob = data instanceof Blob ? data : new Blob([data], {type});
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller && window.caches) {
+      const url = new URL('./__dl/' + Date.now().toString(36) + uid().slice(0, 6) + '/' + encodeURIComponent(name), location.href).href;
+      const c = await caches.open('fb-dl');
+      await c.put(url, new Response(blob, {headers: {'Content-Type': type || 'application/octet-stream',
+        'Content-Disposition': 'attachment; filename="' + name.replace(/"/g, '') + '"', 'Content-Length': String(blob.size)}}));
+      return url;
+    }
+  } catch (e) { /* fall through to blob */ }
+  return URL.createObjectURL(blob);
+}
+/* Download all: prepare the three files, then show one link per file. Each tap is a fresh user
+   gesture, so browsers that block several automatic downloads in a row still save every file. */
 async function exportAll() {
-  await flushSave(); toast('Preparing export…');
+  await flushSave(); toast('Preparing export…', 4000);
   const p = filePrefix();
-  download(p + '_all_sheets.csv', combinedCSV(), 'text/csv;charset=utf-8'); await sleep(700);
-  download(p + '_backup_with_photos.json', await jsonExport(), 'application/json'); await sleep(700);
-  download(p + '_report.html', reportDoc(), 'text/html;charset=utf-8');
-  S.meta.lastExport = nowISO(); saveMeta(); toast('3 files downloaded');
+  const files = [
+    [p + '_report.html', reportDoc(), 'text/html;charset=utf-8', 'Report (open in browser, print to PDF)'],
+    [p + '_all_sheets.csv', combinedCSV(), 'text/csv;charset=utf-8', 'All sheets (CSV for Excel)'],
+    [p + '_backup_with_photos.json', await jsonExport(), 'application/json', 'Backup with all photos (JSON)']];
+  const links = [];
+  for (const f of files) {
+    const size = (f[1] instanceof Blob ? f[1].size : new Blob([f[1]]).size);
+    links.push('<a class="btn" style="display:block;margin:0 0 12px;text-align:center;text-decoration:none" href="' + esc(await fileURL(f[0], f[1], f[2])) +
+      '" download="' + esc(f[0]) + '">' + esc(f[3]) + '<br><span style="font-weight:400;font-size:13px">' + esc(f[0]) + ' · ' + (size / 1048576).toFixed(1) + ' MB</span></a>');
+  }
+  openPageView('<div style="padding-top:6px">' + links.join('') + '</div>',
+    'Tap each file to save it. Files go to <b>Downloads</b> (Huawei Browser: menu → Downloads; or Files → Download). If a tap opens the file instead, use the browser menu → Download / Save page. Tap Back when done.', true);
+  S.meta.lastExport = nowISO(); saveMeta();
 }
 async function buildShareFiles() {
   const p = filePrefix();
@@ -1525,13 +1552,13 @@ async function sharePhotos() {
    Print / Save as PDF / Share page (and long-press "Save image") work on browsers that print the
    visible screen or fire afterprint early (e.g. Huawei Browser). */
 let pvURLs = [];
-function openPageView(inner, hint) {
+function openPageView(inner, hint, noPrint) {
   const pa = $('#printArea');
-  pa.innerHTML = '<div class="pv-bar"><button type="button" class="btn sec" id="pvBack">‹ Back</button><button type="button" class="btn" id="pvPrint">Print / Save PDF</button></div>' +
+  pa.innerHTML = '<div class="pv-bar"><button type="button" class="btn sec" id="pvBack">‹ Back</button>' + (noPrint ? '' : '<button type="button" class="btn" id="pvPrint">Print / Save PDF</button>') + '</div>' +
     '<p class="pv-hint">' + hint + '</p>' + inner;
   document.body.classList.add('pageview'); window.scrollTo(0, 0);
   $('#pvBack').onclick = () => closePageView();
-  $('#pvPrint').onclick = () => { try { window.print(); } catch (e) { toast('Use the browser menu ⋮ → Print / Share instead.', 4500); } };
+  if ($('#pvPrint')) $('#pvPrint').onclick = () => { try { window.print(); } catch (e) { toast('Use the browser menu ⋮ → Print / Share instead.', 4500); } };
   try { history.pushState({pv: 1}, ''); } catch (e) { /* ignore */ }
 }
 function closePageView(fromPop) {

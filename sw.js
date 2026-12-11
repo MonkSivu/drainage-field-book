@@ -4,7 +4,7 @@
    capped at TILE_MAX tiles, oldest dropped first.
    Bump VERSION whenever index.html, the manifest, the icons or the vendor files change, so phones pick up the new files. */
 'use strict';
-const VERSION = 'v4-pageview';
+const VERSION = 'v5-dl';
 const CACHE = 'field-book-' + VERSION;
 const ASSETS = [
   './',
@@ -50,11 +50,28 @@ async function tileFetch(event) {
   return res;
 }
 
+/* Export files: the page puts each file in the 'fb-dl' cache under ./__dl/<id>/<name> and links to it,
+   so the browser's download manager gets a normal URL (some browsers ignore blob: downloads).
+   Entries older than DL_KEEP are removed whenever an export file is served. */
+const DL_KEEP = 2 * 60 * 60 * 1000;
+async function dlFetch(url) {
+  const c = await caches.open('fb-dl');
+  const hit = await c.match(url);
+  c.keys().then(keys => keys.forEach(k => {
+    const id = (k.url.split('/__dl/')[1] || '').split('/')[0];
+    const t = parseInt(id.slice(0, -6), 36);
+    if (t && Date.now() - t > DL_KEEP) c.delete(k);
+  })).catch(() => {});
+  return hit || new Response('This export link has expired. Go back to the app and export again.', {status: 404, headers: {'Content-Type': 'text/plain'}});
+}
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (TILE_RE.test(req.url)) { event.respondWith(tileFetch(event).catch(() => Response.error())); return; }
-  if (new URL(req.url).origin !== self.location.origin) return;
+  const u = new URL(req.url);
+  if (u.origin !== self.location.origin) return;
+  if (u.pathname.includes('/__dl/')) { event.respondWith(dlFetch(req.url)); return; }
   event.respondWith(
     caches.match(req, {ignoreSearch: true}).then(hit => {
       if (hit) return hit;
