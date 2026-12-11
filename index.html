@@ -514,7 +514,7 @@ body.maptab{overflow:hidden;padding-bottom:0}
 <script>
 'use strict';
 /* ===== Config ===== */
-const APP = {name:'Drainage Field Book', ver:'1.3', db:'drainage_field_book'};
+const APP = {name:'Drainage Field Book', ver:'1.4', db:'drainage_field_book'};
 const COND_HINT = 'Condition 1 good / 2 fair / 3 poor (partly blocked/eroded) / 4 very poor / 5 failed or absent where needed.';
 const LOOK = ['N','NE','E','SE','S','SW','W','NW','upstream','downstream'];
 const DEFAULT_SITES = ['Site A','Site B'];
@@ -1499,6 +1499,19 @@ async function fileURL(name, data, type) {
   } catch (e) { /* fall through to blob */ }
   return URL.createObjectURL(blob);
 }
+/* Download test (Export & setup): five ways of saving a tiny file, to find what a given phone browser accepts. */
+const DLT = {};
+async function prepDlTest() { for (const n of [2, 4]) DLT[n] = await fileURL('dl_test_' + n + '.txt', 'Download test ' + n + ' OK', 'application/octet-stream'); }
+function clickA(href, name) { const a = document.createElement('a'); a.href = href; if (name) a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000); }
+function dlTest(n) {
+  const name = 'dl_test_' + n + '.txt', txt = 'Download test ' + n + ' OK ' + new Date().toISOString();
+  if (n === 1) clickA(URL.createObjectURL(new Blob([txt], {type: 'text/plain'})), name);
+  else if (n === 2) { if (!DLT[2]) return toast('Not ready – tap again'); clickA(DLT[2], name); }
+  else if (n === 3) clickA('data:application/octet-stream;base64,' + btoa(txt), name);
+  else if (n === 4) { if (!DLT[4]) return toast('Not ready – tap again'); location.href = DLT[4]; }
+  else if (n === 5) window.open(URL.createObjectURL(new Blob([txt], {type: 'application/octet-stream'})), '_blank');
+  toast('Test ' + n + ' sent – check Downloads', 2500);
+}
 /* Minimal ZIP writer (stored, no compression: photos are already JPEG). UTF-8 names. Returns a Blob. */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
@@ -1660,6 +1673,8 @@ async function renderMore() {
     (art ? '<button type="button" class="btn" data-x="report">Download report (.html)</button>' : '<button type="button" class="btn sec" data-x="print">Open report (print / save as PDF)</button>') +
     '<button type="button" class="btn sec" data-x="allphotos">View all photos (long-press to save)</button>' +
     '<p class="small">Downloaded files go to the phone\'s <b>Downloads</b> folder (in Huawei Browser: menu → Downloads; or Files → Download/Browser).</p>' +
+    '<div class="box"><h3>Download test</h3><p class="small">Tap each; note which numbers put a small file (dl_test_N.txt) in Downloads.</p><div class="row2">' +
+    [1, 2, 3, 4, 5].map(n => '<button type="button" class="btn sec grow" data-dlt="' + n + '">' + n + '</button>').join('') + '</div></div>' +
     '<div class="row2">' + ORDER.map(k => '<button type="button" class="btn sec grow" data-x="csv" data-k="' + k + '">CSV: ' + esc(SHEETS[k].code) + '</button>').join('') + '</div>' +
     '<div class="row2"><button type="button" class="btn sec grow" data-x="combined">Combined CSV</button><button type="button" class="btn sec grow" data-x="json">JSON + photos</button>' + (art ? '' : '<button type="button" class="btn sec grow" data-x="report">Report .html</button>') + '</div>';
   $('#main').innerHTML = '<div class="more">' +
@@ -1680,7 +1695,8 @@ async function renderMore() {
       (ENV.gps ? '<button type="button" class="btn sec" data-x="startgps">Use GPS for start</button>' : '<p class="small">GPS is not available here – type or paste the coordinates.</p>') + '</div>' +
     inp('direction', 'Direction', 'e.g. towards the village (NW)') + inp('segLen', 'Segment length for "Next" button (m)', '100', 'numeric') +
     '<h3>Storage</h3><p class="small" id="storeInfo">Checking…</p>' +
-    '<p class="small">App v' + APP.ver + '. Data is never sent anywhere; export and share only happen when you tap the buttons.</p></div>';
+    '<p class="small">App v' + APP.ver + ' · ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'offline worker active' : 'offline worker NOT active') + ' · ' + (matchMedia('(display-mode: standalone)').matches ? 'installed app' : 'browser tab') + '. Data is never sent anywhere; export and share only happen when you tap the buttons.</p></div>';
+  prepDlTest().catch(() => {});
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const e = await navigator.storage.estimate(), pers = navigator.storage.persisted ? await navigator.storage.persisted() : false;
@@ -2239,6 +2255,7 @@ function wire() {
   });
   $('.sitesw').addEventListener('click', e => { const b = e.target.closest('button[data-site]'); if (b) setSite(b.dataset.site); });
   $('#assessor').addEventListener('input', e => { S.meta.assessor = e.target.value; saveMeta(); });
+  $('#main').addEventListener('click', e => { const t = e.target.closest('[data-dlt]'); if (t) dlTest(+t.dataset.dlt); });
   $('#main').addEventListener('click', async e => {
     const b = e.target.closest('[data-act],[data-x],[data-site]'); if (!b) return;
     const id = b.dataset.id, a = b.dataset.act, x = b.dataset.x;
